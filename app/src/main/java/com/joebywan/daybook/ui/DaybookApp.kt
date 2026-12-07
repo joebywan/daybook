@@ -409,8 +409,9 @@ private fun DaybookScreens(
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
     val dark = BoardHues.isDark(MaterialTheme.colorScheme)
-    val reminderOn by launchPrefs.reminder.collectAsState(false)
-    val sendInfo by rememberUpdatedState {
+    // Progress and the reminder are read from the stores when the report is built, never from collectAsState: the send
+    // at launch runs before those have answered, and reported their initial values (streak 0, level 1, no training).
+    val sendInfo by rememberUpdatedState<suspend () -> SendInfo> {
         SendInfo(
             language = statsLanguage(),
             screen = screenOf(window.width / density.density, window.height / density.density),
@@ -418,10 +419,10 @@ private fun DaybookScreens(
             dark = dark,
             reducedMotion = reducedMotion,
             fontScale = fontScaleOf(density.fontScale),
-            reminder = reminderOn,
-            streak = Stats.streak(completions, today).current,
-            levels = levels.current,
-            trainingPassed = trained.size,
+            reminder = launchPrefs.reminder.first(),
+            streak = Stats.streak(store.completions.first(), today).current,
+            levels = store.levelProgress.first().current,
+            trainingPassed = training.passed.first().size,
         )
     }
     val sendNow = remember(recorder) { { recorder.send({ sendInfo() }, statsInstallSource().key) } }
