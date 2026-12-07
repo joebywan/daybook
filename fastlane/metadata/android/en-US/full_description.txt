@@ -35,7 +35,7 @@ KEEP YOUR STREAK
 Track your daily streak, your times and your statistics, all stored privately on your phone.
 
 PRIVATE BY DESIGN
-No trackers, no third-party SDKs, no name, account or location. Daybook sends a few anonymous puzzle stats (which puzzles you play, how long they take, the hints you use) so the developer can see what to make better; see exactly what's sent, or turn it off, in Settings. Your progress stays on your device.
+No trackers, no third-party SDKs, no name, account or location. Daybook sends a few puzzle stats (which puzzles you play, how long they take, the hints you use) so the developer can see what to make better; see exactly what's sent, or turn it off, in Settings. Your progress stays on your device.
 
 PHONES AND TABLETS
 Turn your phone on its side or play on a tablet and the board sits beside the controls.
