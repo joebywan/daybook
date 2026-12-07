@@ -338,6 +338,7 @@ private fun DaybookScreens(
     var welcome by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { welcome = launchPrefs.needsWelcome { store.hasPlayed() } }
     // Analytics (docs/stats-reporting.md): one recorder per process, keeping its rows in these two files.
+    val launchFile = rememberKeyValueStore(KeyValueStore.LAUNCH)
     val recorder = remember(progressFile, launchFile) {
         StatsRecorder.shared(
             progressFile, launchFile, PlatformClock, ::secureRandomBytes, ::postStats, STATS_PLATFORM, statsAppVersion(),

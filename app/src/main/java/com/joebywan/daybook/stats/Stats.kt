@@ -29,6 +29,9 @@ object Stats {
     const val MAX_ERRORS = 5
     const val MAX_TRACE = 8000
 
+    /** The longest `taught` the receiver takes, in characters. */
+    const val MAX_TAUGHT = 4000
+
     /** What waits on the device: the oldest plays go first when there are more. */
     const val QUEUE_PLAYS = 500
 
@@ -125,8 +128,12 @@ fun uuidV4(bytes: ByteArray): String {
 /** 16 random hex digits (a board's game id). */
 fun gameIdOf(bytes: ByteArray): String = bytes.take(8).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
-/** The report's `app`: the version name's leading `1.54.412`, without the commit or anything after a space. */
-fun appVersionOf(name: String): String = name.trim().substringBefore(' ').substringBefore('(').ifEmpty { "0" }
+/** The report's `app`: the version name's leading `1.54.412`, without the commit or anything after a space; always three numbers. */
+fun appVersionOf(name: String): String {
+    val parts = name.trim().substringBefore(' ').substringBefore('(').split('.').map { p -> p.filter(Char::isDigit).take(7) }
+    // The receiver wants three numbers: a local build's `1.53` (no run number) becomes `1.53.0`.
+    return (parts + listOf("0", "0", "0")).take(3).joinToString(".") { it.ifEmpty { "0" } }
+}
 
 /** The report's `fontScale`. */
 fun fontScaleOf(scale: Float): String = when {

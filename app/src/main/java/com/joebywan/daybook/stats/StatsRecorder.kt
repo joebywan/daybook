@@ -83,7 +83,7 @@ internal data class OpenBoard(
 
     fun row(result: String, next: String = "") = PlayRow(
         game = game, seq = seq, puzzle = puzzle, tier = tier, mode = mode, board = board, played = played, hour = hour,
-        result = result, seconds = seconds, moves = moves, hints = hints, fallbacks = fallbacks, taught = taught.joinToString(","),
+        result = result, seconds = seconds, moves = moves, hints = hints, fallbacks = fallbacks, taught = taughtOf(taught),
         undos = undos, restarts = restarts, first = first, walkthrough = walkthrough, three = three, from = from, next = next,
         shared = shared,
     )
@@ -93,6 +93,21 @@ internal data class OpenBoard(
         const val ABANDONED = "abandoned"
         const val SOLVED = "solved"
     }
+}
+
+/**
+ * A row's `taught`: the technique ids in order, joined by commas, kept to [Stats.MAX_TAUGHT] characters (the earliest
+ * kept) and to ids the receiver accepts (lower case letters, digits, `-` and `_`).
+ */
+internal fun taughtOf(ids: List<String>): String {
+    val out = StringBuilder()
+    for (id in ids) {
+        if (id.isEmpty() || !id.all { it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' }) continue
+        if (out.length + id.length + 1 > Stats.MAX_TAUGHT) break
+        if (out.isNotEmpty()) out.append(',')
+        out.append(id)
+    }
+    return out.toString()
 }
 
 /** An uncaught exception kept by the platform until the next launch, [millis] since the epoch. */
