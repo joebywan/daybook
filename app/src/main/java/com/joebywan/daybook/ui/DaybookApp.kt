@@ -97,6 +97,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.joebywan.daybook.platform.STATS_PLATFORM
+import com.joebywan.daybook.platform.currentHour
+import com.joebywan.daybook.platform.currentTimeMillis
+import com.joebywan.daybook.platform.postStats
+import com.joebywan.daybook.platform.secureRandomBytes
+import com.joebywan.daybook.platform.statsAppVersion
+import com.joebywan.daybook.platform.statsInstallSource
+import com.joebywan.daybook.platform.statsLanguage
+import com.joebywan.daybook.platform.takeCrashReports
+import com.joebywan.daybook.platform.takeOpenedFromReminder
+import com.joebywan.daybook.stats.BoardInfo
+import com.joebywan.daybook.stats.BoardTrack
+import com.joebywan.daybook.stats.LocalStats
+import com.joebywan.daybook.stats.SendInfo
+import com.joebywan.daybook.stats.StatsClock
+import com.joebywan.daybook.stats.StatsRecorder
+import com.joebywan.daybook.stats.fontScaleOf
+import com.joebywan.daybook.stats.screenOf
+import com.joebywan.daybook.ui.theme.BoardHues
 
 /** A shared daily's date: day and month, as the owner's share example has it. */
 private const val SHARE_DATE = "d MMM"
@@ -140,6 +162,7 @@ sealed interface Route {
      * [fromArchive]: back returns to the puzzle's archive, at this day, rather than Home.
      * [level]: a board of that level, seeded from its plan (then [day] is null and [nonce] unused).
      * [fromDays]: opened from the archive by day (or from a puzzle's archive opened there); [fromStats]: and that from Statistics.
+     * [from]: how it was opened, for analytics (`Stats.FROM`); "" (a route from before it, or a link) counts as Home.
      */
     data class Play(
         val puzzleId: String,
@@ -150,6 +173,7 @@ sealed interface Route {
         val level: Int? = null,
         val fromDays: Boolean = false,
         val fromStats: Boolean = false,
+        val from: String = "",
     ) : Route
 }
 
@@ -194,7 +218,7 @@ internal fun encodeRoute(r: Route): String =
         is Route.Archive -> "archive|${r.puzzleId}|${r.day ?: ""}|${r.fromDays}|${r.fromStats}"
         is Route.Levels -> "levels|${r.level ?: ""}"
         is Route.Play ->
-            "play|${r.puzzleId}|${r.difficulty.name}|${r.day ?: ""}|${r.nonce}|${r.fromArchive}|${r.level ?: ""}|${r.fromDays}|${r.fromStats}"
+            "play|${r.puzzleId}|${r.difficulty.name}|${r.day ?: ""}|${r.nonce}|${r.fromArchive}|${r.level ?: ""}|${r.fromDays}|${r.fromStats}|${r.from}"
     }
 
 internal fun decodeRoute(text: String): Route {
@@ -225,6 +249,7 @@ internal fun decodeRoute(text: String): Route {
             level = f.getOrNull(6)?.toIntOrNull(),
             fromDays = f.getOrNull(7) == "true",
             fromStats = f.getOrNull(8) == "true",
+            from = f.getOrNull(9).orEmpty(),
         )
         // Anything else, such as "arrange|..." from the Arrange screen that the drag on the grid replaced, goes home.
         else -> Route.Home
@@ -312,6 +337,12 @@ private fun DaybookScreens(
     // Null until known, so a returning player never sees a frame of the welcome and a new one never sees the grid first.
     var welcome by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { welcome = launchPrefs.needsWelcome { store.hasPlayed() } }
+    // Analytics (docs/stats-reporting.md): one recorder per process, keeping its rows in these two files.
+    val recorder = remember(progressFile, launchFile) {
+        StatsRecorder.shared(
+            progressFile, launchFile, PlatformClock, ::secureRandomBytes, ::postStats, STATS_PLATFORM, statsAppVersion(),
+        )
+    }
     val (playSound, setPlaySound) = rememberPref(launchPrefs.playSound, true, launchPrefs::setPlaySound)
     val (testPuzzles, setTestPuzzles) = rememberPref(launchPrefs.showTestPuzzles, false, launchPrefs::setShowTestPuzzles)
     val (whosWhoAuto, setWhosWhoAuto) = rememberPref(launchPrefs.whosWhoAutoSolve, true, launchPrefs::setWhosWhoAutoSolve)
@@ -338,7 +369,7 @@ private fun DaybookScreens(
     val levels = loadedLevels ?: LevelProgress.FRESH
 
     /** Opens [level] (recording its pool size the first time) and plays [puzzleId], or its first unsolved board. */
-    fun playLevel(level: Int, puzzleId: String?) {
+    fun playLevel(level: Int, puzzleId: String?, from: String) {
         scope.launch {
             val plan = store.openLevel(level)
             val solved = levels.solved(level)
@@ -346,7 +377,7 @@ private fun DaybookScreens(
                 ?: plan.firstOrNull { !levelBoardDone(it.puzzleId, solved) }
                 ?: plan.first()
             mode = LaunchMode.LEVELS
-            route = Route.Play(board.puzzleId, board.difficulty, null, level = level)
+            route = Route.Play(board.puzzleId, board.difficulty, null, level = level, from = from)
         }
     }
 
@@ -373,12 +404,63 @@ private fun DaybookScreens(
     var practiseFrom by rememberSaveable(stateSaver = RouteSaver) { mutableStateOf<Route>(Route.Home) }
     fun back(r: Route): Route = if (r is Route.Training && r.fromHint) practiseFrom else backFrom(r)
 
+    // What a report says about the device and settings, read when it is sent.
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    val dark = BoardHues.isDark(MaterialTheme.colorScheme)
+    val reminderOn by launchPrefs.reminder.collectAsState(false)
+    val sendInfo by rememberUpdatedState {
+        SendInfo(
+            language = statsLanguage(),
+            screen = screenOf(window.width / density.density, window.height / density.density),
+            look = (look ?: com.joebywan.daybook.ui.theme.Look.ARCADE).name.lowercase(),
+            dark = dark,
+            reducedMotion = reducedMotion,
+            fontScale = fontScaleOf(density.fontScale),
+            reminder = reminderOn,
+            streak = Stats.streak(completions, today).current,
+            levels = levels.current,
+            trainingPassed = trained.size,
+        )
+    }
+    val sendNow = remember(recorder) { { recorder.send({ sendInfo() }, statsInstallSource().key) } }
+    LaunchedEffect(recorder) {
+        // Decided once, at the first launch of this build, and never moved towards sending by anything but the player.
+        launchPrefs.settleStatsMode({ store.hasPlayed() }, ::statsInstallSource)
+        recorder.crashes(takeCrashReports())
+        if (takeOpenedFromReminder()) recorder.event("reminder-opened")
+        recorder.sweepDays()
+        sendNow()
+    }
+    // A day that ends with the app open has its unfinished boards abandoned at once.
+    LaunchedEffect(today) { recorder.sweepDays() }
+    // A solved board's frame left without a button (back, or the app closed and opened again) is `left`.
+    LaunchedEffect(route) { if (route !is Route.Play) recorder.leftAll() }
+    /** A tap on a Home tile (or the Continue row: [from] `resume`) in the current mode. */
+    fun launch(puzzleId: String, from: String) {
+        when (mode) {
+            LaunchMode.DAILY -> route = Route.Play(puzzleId, difficulty, today, from = from)
+            LaunchMode.LEVELS -> playLevel(levels.current, puzzleId, from)
+            // The tier's current random board: resumed until solved or replaced in the game.
+            LaunchMode.RANDOM -> scope.launch {
+                route = Route.Play(puzzleId, difficulty, null, store.randomNonce(puzzleId, difficulty), from = from)
+            }
+            // The course, opened as the rules sheet opens it: back from it is Home, still in Training.
+            LaunchMode.TRAINING -> {
+                practiseFrom = Route.Home
+                route = Route.Training(fromHint = true, puzzle = puzzleId)
+            }
+        }
+    }
+
     // Roll the date over without needing the app to be restarted at midnight.
     LaunchedEffect(Unit) {
         while (true) {
             kotlinx.coroutines.delay(30_000)
             val now = currentDate()
             if (now != today) today = now
+            // The reminder's notification tapped while the app was already open.
+            if (takeOpenedFromReminder()) recorder.event("reminder-opened")
         }
     }
 
@@ -419,7 +501,7 @@ private fun DaybookScreens(
     }
 
     val keptLists = rememberSaveableStateHolder()
-    CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalHaptics provides haptics, LocalTones provides tones) {
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalHaptics provides haptics, LocalTones provides tones, LocalStats provides recorder) {
     // A short fade between screens (none under reduced motion). Each route is its own keyed content, so a screen's
     // rememberSaveable state is kept across a rotation as before; the screen going out stays composed for the fade.
     // On the page colour: fading two screens over the bare window would dim the middle of the fade.
@@ -478,32 +560,20 @@ private fun DaybookScreens(
                 onMode = {
                     mode = it
                     if (it.tiered) dayMode = it
+                    recorder.event("mode-" + it.name.lowercase())
                 },
-                onLaunch = { puzzleId ->
-                    when (mode) {
-                        LaunchMode.DAILY -> route = Route.Play(puzzleId, difficulty, today)
-                        LaunchMode.LEVELS -> playLevel(levels.current, puzzleId)
-                        // The tier's current random board: resumed until solved or replaced in the game.
-                        LaunchMode.RANDOM -> scope.launch {
-                            route = Route.Play(puzzleId, difficulty, null, store.randomNonce(puzzleId, difficulty))
-                        }
-                        // The course, opened as the rules sheet opens it: back from it is Home, still in Training.
-                        LaunchMode.TRAINING -> {
-                            practiseFrom = Route.Home
-                            route = Route.Training(fromHint = true, puzzle = puzzleId)
-                        }
-                    }
-                },
+                onLaunch = { puzzleId -> launch(puzzleId, "home") },
+                onContinue = { puzzleId -> launch(puzzleId, "resume") },
                 trained = trained,
                 levels = levels,
-                onLevels = { route = Route.Levels() },
-                onArchive = { route = Route.Days() },
-                onStats = { route = Route.Stats },
+                onLevels = { recorder.event("levels-screen"); route = Route.Levels() },
+                onArchive = { recorder.event("archive"); route = Route.Days() },
+                onStats = { recorder.event("stats"); route = Route.Stats },
                 onAchievements = { route = Route.Achievements(fromHome = true) },
-                onSettings = { route = Route.Settings },
+                onSettings = { recorder.event("settings"); route = Route.Settings },
                 three = three.mapNotNull(PuzzleRegistry::byId),
                 // Today's dailies, whatever the mode: the three are dailies, and back from one is Home.
-                onThree = { puzzleId -> route = Route.Play(puzzleId, difficulty, today) },
+                onThree = { puzzleId -> route = Route.Play(puzzleId, difficulty, today, from = "three") },
                 threeCard = threeShareCard(
                     three, completions, today, difficulty, formatDate(today, SHARE_DATE),
                     Stats.streak(completions, today).current, ::formatClock,
@@ -528,7 +598,7 @@ private fun DaybookScreens(
             puzzles = puzzles,
             onAchievements = { route = Route.Achievements() },
             techniques = techniquesMet,
-            onTechniques = { route = Route.Techniques },
+            onTechniques = { recorder.event("techniques"); route = Route.Techniques },
             onDay = { route = Route.Days(it, fromStats = true) },
             onBack = { route = Route.Home },
             training = trained,
@@ -538,6 +608,7 @@ private fun DaybookScreens(
             techniques = techniquesMet,
             onBack = { route = backFrom(current) },
             onPractise = { puzzleId, technique ->
+                recorder.event("training-start")
                 practiseFrom = current
                 route = Route.Training(technique, fromHint = true, puzzle = puzzleId)
             },
@@ -556,10 +627,14 @@ private fun DaybookScreens(
             when {
                 course == null -> TrainingScreen(trained, onOpen = { route = Route.Training(puzzle = it) }, onBack = onBack)
                 current.technique == null -> CourseScreen(course, trained, onBack = onBack, onOpen = {
+                    recorder.event("training-start")
                     route = Route.Training(it, puzzle = course.id, listFromHint = current.fromHint)
                 })
                 else -> {
-                    val pass: (String) -> Unit = { t -> scope.launch { training.pass(course.id, t) } }
+                    val pass: (String) -> Unit = { t ->
+                        recorder.event("training-pass")
+                        scope.launch { training.pass(course.id, t) }
+                    }
                     if (current.technique == Training.EXAM) FinalBoard(course, trained, pass, onBack)
                     else TechniquePractice(
                         course, current.technique, trained, pass, onBack,
@@ -597,7 +672,7 @@ private fun DaybookScreens(
             progress = levels,
             selected = current.level,
             onSelect = { route = Route.Levels(it) },
-            onPlay = { level, puzzleId -> playLevel(level, puzzleId) },
+            onPlay = { level, puzzleId -> playLevel(level, puzzleId, "level") },
             onBack = { route = backFrom(current) },
         )
 
@@ -607,7 +682,10 @@ private fun DaybookScreens(
             // The home grid's order: the player's own, or most played first.
             puzzles = puzzles,
             onPlay = { puzzleId, day, difficulty ->
-                route = Route.Play(puzzleId, difficulty, day, fromDays = true, fromStats = current.fromStats)
+                route = Route.Play(
+                    puzzleId, difficulty, day, fromDays = true, fromStats = current.fromStats,
+                    from = if (current.fromStats) "calendar" else "archive",
+                )
             },
             onPuzzle = { puzzleId, day -> route = Route.Archive(puzzleId, day, fromDays = true, fromStats = current.fromStats) },
             onBack = { route = backFrom(current) },
@@ -627,6 +705,7 @@ private fun DaybookScreens(
             onPlay = { day, difficulty ->
                 route = Route.Play(
                     current.puzzleId, difficulty, day, fromArchive = true, fromDays = current.fromDays, fromStats = current.fromStats,
+                    from = if (current.fromStats) "calendar" else "archive",
                 )
             },
             inProgress = { day ->
@@ -656,6 +735,30 @@ private fun DaybookScreens(
                     else -> SeedHash.random(puzzle.id, difficulty, current.nonce)
                 }
                 val gameKey = savedGameKey(puzzle.id, difficulty, seed)
+                // What analytics records of this board (docs/stats-reporting.md); its counts come from the play screen.
+                val playMode = when {
+                    level != null -> "level"
+                    current.day == null -> "random"
+                    current.day == today -> "daily"
+                    else -> "archive"
+                }
+                val track = remember(gameKey, current.from) {
+                    val info = BoardInfo(
+                        key = gameKey, puzzle = puzzle.id, tier = difficulty.name, mode = playMode,
+                        board = level?.toString() ?: current.day?.toString() ?: "",
+                        from = current.from.takeIf { it in com.joebywan.daybook.stats.Stats.FROM } ?: "home",
+                        three = playMode == "daily" && puzzle.id in three,
+                    )
+                    BoardTrack(
+                        opened = { first, resumed -> recorder.opened(info, first, resumed) },
+                        played = { recorder.played(gameKey, it) },
+                        solved = { recorder.solved(gameKey, it) },
+                        lost = { recorder.lost(gameKey, it) },
+                        walkthrough = { recorder.walkthrough(gameKey, it) },
+                        shared = { recorder.shared(gameKey) },
+                        event = recorder::event,
+                    )
+                }
                 val options = if (level != null) {
                     // The board just solved is counted by the options themselves, since it reaches the store a moment after the win.
                     levelNextOptions(level, levels.plan(level), levels.solved(level), puzzle.id, levels.current)
@@ -673,6 +776,7 @@ private fun DaybookScreens(
                 // Training's "Practise this" beside the hint's Close, for a puzzle with a course (docs/TRAINING_SPEC.md).
                 val practise: @Composable (Deduction, HintStage) -> Unit = { d, stage ->
                     Training.of(puzzle.id)?.let { c -> PractiseLink(c, d, stage) { t ->
+                        recorder.event("training-start")
                         practiseFrom = current
                         route = Route.Training(t, fromHint = true, puzzle = c.id)
                     } }
@@ -696,6 +800,7 @@ private fun DaybookScreens(
                                 route = Route.Play(
                                     puzzle.id, difficulty, null,
                                     store.newRandomNonce(puzzle.id, difficulty),
+                                    from = "another",
                                 )
                             }
                         }
@@ -721,6 +826,7 @@ private fun DaybookScreens(
                                 )
                             )
                         }
+                        sendNow()
                     },
                     praiseFor = { seconds, hints, state, log, taught ->
                         val solve = Completion(puzzle.id, difficulty, current.day, seconds, hints, playedOn = today)
@@ -769,17 +875,21 @@ private fun DaybookScreens(
                     options = options,
                     onNext = { option ->
                         val tier = option.difficulty
+                        // Recorded before the route changes, so the sweep the change starts finds it done.
+                        recorder.left(gameKey, com.joebywan.daybook.stats.Stats.nextOf(option))
+                        sendNow()
+                        val from = com.joebywan.daybook.stats.Stats.fromOf(option)
                         when {
-                            option.kind == NextKind.LEVEL -> playLevel(option.level ?: levels.current, option.puzzleId)
+                            option.kind == NextKind.LEVEL -> playLevel(option.level ?: levels.current, option.puzzleId, from)
                             // Opened as from Home (fromArchive false): back from it is Home, as from the board just solved.
                             option.kind == NextKind.TODAY && tier != null && option.puzzleId != null ->
-                                route = Route.Play(option.puzzleId, tier, today)
+                                route = Route.Play(option.puzzleId, tier, today, from = from)
                             tier == null -> route = backFrom(current)
                             // The same date, so on an archive day it is that past date's board (and back is still the archive).
-                            option.kind == NextKind.DAILY -> route = current.copy(difficulty = tier)
+                            option.kind == NextKind.DAILY -> route = current.copy(difficulty = tier, from = from)
                             // A solved random board has already had its slot renewed (see onSolved).
                             else -> scope.launch {
-                                route = Route.Play(puzzle.id, tier, null, store.randomNonce(puzzle.id, tier))
+                                route = Route.Play(puzzle.id, tier, null, store.randomNonce(puzzle.id, tier), from = from)
                             }
                         }
                     },
@@ -796,6 +906,7 @@ private fun DaybookScreens(
                             route = Route.Training(fromHint = true, puzzle = c.id)
                         }
                     },
+                    track = track,
                 )
                 } }
             }
@@ -828,4 +939,11 @@ private fun <T> rememberPref(stored: Flow<T>, initial: T, save: suspend (T) -> U
     val scope = rememberCoroutineScope()
     val set = remember { { value: T -> picked = value; scope.launch { save(value) }; Unit } }
     return (picked ?: fromStore) to set
+}
+
+/** The device's clock, for analytics. */
+private object PlatformClock : StatsClock {
+    override fun today(): LocalDate = currentDate()
+    override fun hour(): Int = currentHour()
+    override fun millis(): Long = currentTimeMillis()
 }

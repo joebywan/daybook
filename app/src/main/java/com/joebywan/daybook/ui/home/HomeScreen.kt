@@ -116,6 +116,7 @@ import com.joebywan.daybook.core.Difficulty
 import com.joebywan.daybook.core.PuzzleType
 import com.joebywan.daybook.core.Training
 import com.joebywan.daybook.data.Completion
+import com.joebywan.daybook.stats.LocalStats
 import com.joebywan.daybook.data.LevelProgress
 import com.joebywan.daybook.data.PuzzleOrder
 import com.joebywan.daybook.data.Stats
@@ -214,8 +215,11 @@ fun HomeScreen(
     /** Whether the player has chosen a look (issue #418); until they have, [LookOffer] asks once under the grid. */
     lookAsked: Boolean = true,
     onLook: (Look) -> Unit = {},
+    /** The Continue row's tap: [onLaunch], told apart only for analytics (`resume`). */
+    onContinue: (String) -> Unit = onLaunch,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val stats = LocalStats.current
     val doneToday = remember(completions, today) {
         completions.filter { it.day == today }
             .map { it.puzzleId to it.difficulty }
@@ -266,6 +270,7 @@ fun HomeScreen(
                     awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); touched = true }
                 }
                 .tierSwipe({ swipeMode }, { swipeTier }) { tier ->
+                    stats?.event("tier-swipe")
                     onDifficulty(tier)
                     haptics.tick()
                     flash = tier to (flash?.second ?: 0) + 1
@@ -298,7 +303,7 @@ fun HomeScreen(
                         .onGloballyPositioned { window.top = it.boundsInRoot().bottom },
                 ) {
                     LaunchOptions(
-                        difficulty, onDifficulty, mode, dayMode, onMode,
+                        difficulty, { stats?.event("tier-tap"); onDifficulty(it) }, mode, dayMode, onMode,
                         levelLine = "Level ${levels.current}",
                         trainingLine = "${tally.graduated} of ${tally.courses}",
                         levelStrip = { LevelStrip(levels, onLevels) },
@@ -323,7 +328,7 @@ fun HomeScreen(
                     )
                 }
             }
-            if (mode != LaunchMode.TRAINING) resumeShown?.let { (puzzle, tier) -> item { ContinueRow(puzzle, tier, Modifier) { onLaunch(puzzle.id) } } }
+            if (mode != LaunchMode.TRAINING) resumeShown?.let { (puzzle, tier) -> item { ContinueRow(puzzle, tier, Modifier) { onContinue(puzzle.id) } } }
             if (mode == LaunchMode.LEVELS) item {
                 // The level's draw order, not the arranged one: a level is a set the player is given, in the order dealt.
                 LevelGrid(levels, levels.current, onPlay = onLaunch, onAllLevels = onLevels, height = gridHeight, inProgress = inProgress)
@@ -356,6 +361,7 @@ fun HomeScreen(
                 )
             }
             if (!lookAsked) item { LookOffer(onLook) }
+            item { StatsOffer(completions) }
             item { ReminderOffer(completions, today) }
             item { GetTheAppCard() }
         }

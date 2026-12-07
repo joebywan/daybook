@@ -29,6 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import com.joebywan.daybook.stats.StatsMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,13 +43,15 @@ import com.joebywan.daybook.ui.theme.Look
  * Shown once, in place of the home grid, to a new player (`LaunchPreferences.needsWelcome`): one line on what Daybook is
  * and a few pointers to what the home screen holds, then the one question, Classic or Arcade (issue #418: the owner,
  * "ask players what they want"), with a swatch of each, and Start. The pick applies at once, so the grid after Start is
- * already in it; Start waits for a pick. No tour of pages, nothing over the grid.
+ * already in it; Start waits for a pick. No tour of pages, nothing over the grid. A player whose stats are on by default
+ * is told so here, in one line (`docs/stats-reporting.md`).
  */
 @Composable
 internal fun Welcome(look: Look?, onLook: (Look) -> Unit, onStart: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val icon = Modifier.size(22.dp)
     val small = Modifier.size(18.dp)
+    val statsOn = rememberLaunchPreferences().statsMode.collectAsState(null).value == StatsMode.ON
     Box(
         Modifier.fillMaxSize().background(scheme.background).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter,
@@ -97,6 +101,14 @@ internal fun Welcome(look: Look?, onLook: (Look) -> Unit, onStart: () -> Unit) {
                     "Press and hold a puzzle to move it. Until you do, the ones you play most come first, and the easiest " +
                         "to pick up lead among the rest.",
                 )
+                // Said here, to a player whose stats are on by default (a new install from Google Play, or the web).
+                if (statsOn) {
+                    Pointer(
+                        { Icon(Icons.Default.InsertChart, null, tint = scheme.secondary, modifier = icon) },
+                        "Daybook sends a few numbers about the puzzles you play, with no name, account or location, so " +
+                            "the developer can see what to make better. See what's sent, or turn it off, in Settings.",
+                    )
+                }
             }
             // Outside the scroll with Start, so the question is never scrolled away on a short screen.
             Column(Modifier.padding(horizontal = 24.dp).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

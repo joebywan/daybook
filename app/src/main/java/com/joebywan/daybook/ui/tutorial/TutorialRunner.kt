@@ -114,6 +114,8 @@ fun TutorialRunner(
     puzzle: PuzzleType,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Called before [onClose] when the walkthrough is closed on its last frame: finished, not skipped. */
+    onFinished: () -> Unit = {},
 ) {
     // Never empty: the play screen offers a walkthrough only to a puzzle that has one.
     val frames = puzzle.tutorial
@@ -238,7 +240,7 @@ fun TutorialRunner(
             TextButton(onClick = { showRules = true }) { Text("Rules", color = scheme.onSurfaceVariant) }
             // Skip is always there, and always the same size and place, so leaving never has to be
             // hunted for.
-            TextButton(onClick = onClose) { Text(if (last) "Close" else "Skip", color = scheme.onSurfaceVariant) }
+            TextButton(onClick = { if (last) onFinished(); onClose() }) { Text(if (last) "Close" else "Skip", color = scheme.onSurfaceVariant) }
         }
 
         // The play screen's clock row, which a walkthrough does without.
@@ -300,7 +302,7 @@ fun TutorialRunner(
             Button(
                 onClick = {
                     carried = null
-                    if (last) onClose() else index++
+                    if (last) { onFinished(); onClose() } else index++
                 },
                 enabled = showNext && canAdvance,
                 colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = BoardHues.onFill(accent)),

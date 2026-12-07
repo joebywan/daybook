@@ -48,6 +48,11 @@ import com.joebywan.daybook.core.PuzzleType
 import com.joebywan.daybook.core.Tones
 import com.joebywan.daybook.data.KeyValueStore
 import com.joebywan.daybook.puzzles.PuzzleState
+import com.joebywan.daybook.stats.CrashReport
+import com.joebywan.daybook.stats.InstallSource
+import com.joebywan.daybook.stats.Stats
+import com.joebywan.daybook.stats.appVersionOf
+import com.joebywan.daybook.stats.languageOf
 import com.joebywan.daybook.ui.Haptics
 import com.joebywan.daybook.ui.settings.githubRateLink
 import com.joebywan.daybook.ui.settings.RateLink
@@ -272,7 +277,8 @@ private fun isStandalone(): Boolean =
 /**
  * Under the home grid, by device: on Android, the app and where to get it; on iPhone and iPad, how to add this
  * page to the home screen (already there: nothing). Desktops get nothing.
- * The Android claims are the manifest's: no INTERNET permission, nothing a player is asked to grant.
+ * The Android claims are the app's: no ads, no account, nothing a player is asked to grant, and puzzle stats that can be
+ * turned off (docs/stats-reporting.md).
  */
 @Composable
 fun GetTheAppCard() {
@@ -290,8 +296,8 @@ fun GetTheAppCard() {
         if (device == 'a') {
             CardText(
                 "Get the Android app",
-                "The same daily puzzles, installed. It asks for no permissions at all, not even the internet, " +
-                    "so there is no tracking and nothing to sign up for. No ads, free, works offline.",
+                "The same daily puzzles, installed. Free, no ads and nothing to sign up for, and it works " +
+                    "offline. Like this page, it sends a few puzzle stats, which you can turn off in Settings.",
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -630,3 +636,92 @@ fun rememberAskToNotify(): ((Boolean) -> Unit) -> Unit = remember { { done -> do
 /** Never called on the web (see [OFFERS_REMINDER]). */
 @Composable
 fun rememberReminderSchedule(): (Boolean, Int) -> Unit = remember { { _, _ -> } }
+
+
+// Analytics (`stats/`, docs/stats-reporting.md): what the recorder needs from the platform.
+
+/** The report's `platform`. */
+const val STATS_PLATFORM: String = "web"
+
+/** The web is its own store. */
+fun statsInstallSource(): InstallSource = InstallSource.WEB
+
+/** `version.txt` and the run (`1.54.412`), without the commit. */
+fun statsAppVersion(): String = appVersionOf(WEB_VERSION)
+
+private fun browserLanguage(): String = js("(navigator.language || '')")
+
+/** The browser's language, `en`. */
+fun statsLanguage(): String = languageOf(browserLanguage())
+
+/** The local hour, 0 to 23. */
+fun currentHour(): Int = js("new Date().getHours()")
+
+private fun randomHex(n: Int): String =
+    js("Array.from(crypto.getRandomValues(new Uint8Array(n))).map((b) => b.toString(16).padStart(2, '0')).join('')")
+
+/** [n] bytes from `crypto.getRandomValues`, for the install ID and game ids. */
+fun secureRandomBytes(n: Int): ByteArray {
+    val hex = randomHex(n)
+    return ByteArray(n) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+}
+
+// Apps Script answers through a redirect a no-cors page cannot read; a resolved fetch counts as sent.
+private fun fetchNoCors(url: String, body: String, done: (Boolean) -> Unit): Unit = js("""(() => {
+    try {
+        fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: body })
+            .then(() => done(true), () => done(false));
+    } catch (e) { done(false); }
+})()""")
+
+/** POSTs [body] as `text/plain` to [url]; true once the fetch resolves. Any failure is false and says nothing. */
+suspend fun postStats(url: String, body: String): Boolean = suspendCancellableCoroutine { c ->
+    fetchNoCors(url, body) { ok -> if (c.isActive) c.resume(ok) }
+}
+
+private fun setScreenPuzzle(id: String): Unit = js("window.daybookPuzzle = id")
+
+/** The puzzle being played, "" off a board: what a crash report says it happened on. */
+fun noteScreenPuzzle(id: String) = setScreenPuzzle(id)
+
+/**
+ * Keeps an uncaught error (an `error` or `unhandledrejection` event) in `localStorage`, in plain JS, so it is kept even
+ * when the app itself is what broke. Read and cleared at the next load ([takeCrashReports]). Called once, from `main`.
+ */
+fun installCrashCapture(): Unit = js("""(() => {
+    const keep = (trace) => {
+        try {
+            const key = 'daybook_crashes';
+            const list = JSON.parse(localStorage.getItem(key) || '[]').slice(-4);
+            list.push({ at: Date.now(), puzzle: String(window.daybookPuzzle || ''), trace: String(trace || 'unknown').slice(0, 8000) });
+            localStorage.setItem(key, JSON.stringify(list));
+        } catch (e) {}
+    };
+    window.addEventListener('error', (e) => keep((e.error && e.error.stack) || e.message));
+    window.addEventListener('unhandledrejection', (e) => keep((e.reason && e.reason.stack) || e.reason));
+})()""")
+
+private fun takeCrashText(): String = js("""(() => {
+    try {
+        const text = localStorage.getItem('daybook_crashes') || '[]';
+        localStorage.removeItem('daybook_crashes');
+        return text;
+    } catch (e) { return '[]'; }
+})()""")
+
+@kotlinx.serialization.Serializable
+private class WebCrash(val at: Double = 0.0, val puzzle: String = "", val trace: String = "")
+
+/** The errors kept since the last load, and forgets them. */
+fun takeCrashReports(): List<CrashReport> =
+    runCatching { kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<List<WebCrash>>(takeCrashText()) }
+        .getOrDefault(emptyList())
+        .map { CrashReport(it.at.toLong(), it.puzzle, it.trace) }
+        .takeLast(Stats.MAX_ERRORS)
+
+/** A page has no reminder to be opened from. */
+fun takeOpenedFromReminder(): Boolean = false
+
+/** Puts [text] on the clipboard (Settings' install ID). */
+@Composable
+fun rememberCopyText(): (String) -> Unit = remember { { text -> copyToClipboard(text) } }

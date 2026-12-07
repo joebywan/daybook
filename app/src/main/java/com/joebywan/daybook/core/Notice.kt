@@ -3,20 +3,25 @@ package com.joebywan.daybook.core
 /**
  * A message from the developer, shown once over whatever screen the app opens on (`ui/NoticeDialog.kt`).
  *
- * To post one, edit [current] and merge: it ships with the next release (no network: the app has no INTERNET
- * permission). Give each new message a new [Message.id]; a player sees an id once, then never again. Null shows nothing.
+ * To post one, edit [current] and merge: it ships with the next release, inside the app (a notice is never fetched).
+ * Give each new message a new [Message.id]; a player sees an id once, then never again. Null shows nothing.
  */
 object Notice {
 
+    /**
+     * What changed when the app began sending puzzle stats (`docs/stats-reporting.md`, "Draft notice"). It replaced
+     * "Thinking about stats", which promised a tap-to-send button and no internet access. A player who is asked
+     * (`StatsMode.ASK`) meets Home's card after it, so the words fit both.
+     */
     val current: Message? = Message(
-        id = "2026-11-stats",
-        title = "Thinking about stats",
+        id = "2026-12-about-stats",
+        title = "About stats",
         body = """
-            I'd like to know which puzzles you enjoy and which daily boards are too hard, so I'm thinking about an optional "Send stats" button.
+            Daybook now sends a few numbers about the puzzles you play: which ones, how long they took, whether you finished, and how many hints you used. It's so I can see which puzzles people enjoy and which daily boards are too hard.
 
-            It would only send when you tap it, and it would show you exactly what it sends first. The app itself would still have no internet access.
+            There's no name, account or location in it, and nothing you type. You can see exactly what's sent, or turn it off, in Settings. The game still works completely offline.
 
-            Nothing is decided yet. If you have thoughts, for or against, I'd like to hear them.
+            Thanks to everyone who wrote in about the idea. If you have thoughts, I'd still like to hear them.
         """.trimIndent(),
     )
 

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.joebywan.daybook.core.Difficulty
 import com.joebywan.daybook.data.KeyValueStore
+import com.joebywan.daybook.stats.InstallSource
+import com.joebywan.daybook.stats.StatsMode
 import com.joebywan.daybook.ui.CappedFontScale
 import com.joebywan.daybook.ui.LocalReducedMotion
 import com.joebywan.daybook.ui.MotionChoice
@@ -246,8 +248,40 @@ class LaunchPreferences(private val store: KeyValueStore) {
 
     suspend fun setReminderOffered() = store.putString(KEY_REMINDER_OFFERED, "yes")
 
+    /**
+     * Who sends stats (`docs/stats-reporting.md`): null until the first launch of the analytics build settles it
+     * ([settleStatsMode]). Only the player moves it towards sending.
+     */
+    val statsMode: Flow<StatsMode?> = store.string(KEY_STATS_MODE).map(StatsMode::of)
+
+    suspend fun setStatsMode(mode: StatsMode) = store.putString(KEY_STATS_MODE, mode.key)
+
+    /** Stores [StatsMode.decide]'s answer the first time; a stored mode is never touched again. */
+    suspend fun settleStatsMode(hasPlayed: suspend () -> Boolean, source: () -> InstallSource) {
+        if (StatsMode.of(store.string(KEY_STATS_MODE).first()) == null) setStatsMode(StatsMode.decide(null, hasPlayed(), source()))
+    }
+
+    /** The install ID, "" or null until the first report that carries it (and after Reset ID). */
+    val statsInstall: Flow<String?> = store.string(KEY_STATS_INSTALL)
+
+    suspend fun setStatsInstall(id: String) = store.putString(KEY_STATS_INSTALL, id)
+
+    /** When a report was last tried, in epoch milliseconds. */
+    val statsLastSent: Flow<Long?> = store.string(KEY_STATS_LAST_SENT).map { it?.toLongOrNull() }
+
+    suspend fun setStatsLastSent(millis: Long) = store.putString(KEY_STATS_LAST_SENT, millis.toString())
+
+    /** The last report as sent, for Settings' "What's sent"; "" or null when none has been. */
+    val statsLastReport: Flow<String?> = store.string(KEY_STATS_LAST_REPORT)
+
+    suspend fun setStatsLastReport(body: String) = store.putString(KEY_STATS_LAST_REPORT, body)
+
     private companion object {
         const val KEY_REMINDER = "reminder"
+        const val KEY_STATS_MODE = "stats_mode"
+        const val KEY_STATS_INSTALL = "stats_install"
+        const val KEY_STATS_LAST_SENT = "stats_last_sent"
+        const val KEY_STATS_LAST_REPORT = "stats_last_report"
         const val KEY_REMINDER_HOUR = "reminder_hour"
         const val KEY_REMINDER_OFFERED = "reminder_offered"
         const val KEY_WELCOMED = "welcomed"

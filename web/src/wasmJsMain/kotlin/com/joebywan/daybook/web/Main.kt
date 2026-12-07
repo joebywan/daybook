@@ -14,6 +14,7 @@ import com.joebywan.daybook.data.Completion
 import com.joebywan.daybook.data.LevelSolve
 import com.joebywan.daybook.platform.formatClock
 import com.joebywan.daybook.platform.formatDate
+import com.joebywan.daybook.platform.installCrashCapture
 import com.joebywan.daybook.ui.play.levelShareCard
 import com.joebywan.daybook.ui.play.threeShareCard
 import kotlinx.datetime.LocalDate
@@ -189,6 +190,8 @@ private fun sampleShare(id: String?, tier: Difficulty) = (id?.let(PuzzleRegistry
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    // Before anything else, so an error anywhere after is kept for the next report (docs/stats-reporting.md).
+    installCrashCapture()
     val params = query()
     dateOverride = DailySeed.fromLink(params["date"])
     val day = currentDate()
