@@ -289,13 +289,12 @@ function headlinePanel_(games, sends, today) {
       receivedSince_(sends, today, days).length,
       share(function (x) { return x.store === 'play'; }),
       share(function (x) { return x.store === 'fdroid'; }),
-      share(function (x) { return x.store === 'web'; }),
       share(function (x) { return x.platform === 'android'; }),
       share(function (x) { return x.platform === 'web'; }),
     ];
   }
   var labels = ['Plays', 'Solve rate %', 'Players active', 'Reports received', 'Plays from Play %',
-    'Plays from F-Droid or elsewhere %', 'Plays on the web build %', 'Plays on Android %', 'Plays on the web %'];
+    'Plays from F-Droid or elsewhere %', 'Plays on Android %', 'Plays on the web %'];
   var seven = column(7);
   var thirty = column(30);
   return {
