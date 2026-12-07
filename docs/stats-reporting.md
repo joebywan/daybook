@@ -43,12 +43,11 @@ Product direction. The questions, in the order they matter:
   without saying yes; no third-party library; the receiver's code is in the repo). Say so in the `fdroiddata` merge
   request for the release, with a link to this document.
 
-**Decide (D1): what a default-on player sends.**
-- *(a) Recommended:* default-on players send **anonymous rows**, with no install ID. Saying yes (from `ask`), or
-  choosing "Include my history" in Settings, adds the install ID. This keeps a persistent identifier behind consent
-  everywhere, which is the safe reading of the EU's ePrivacy rule for EU players, and loses only per-player history
-  (retention, "usually finishes") for default-on players.
-- *(b)* Everyone who sends includes the install ID. More history, weaker footing for EU players.
+**Every report carries the install ID** (the owner, 2026-12-07), default-on players included: per-player questions
+(Today's three completed, how one player moves between boards, retention, "usually finishes") need it, and they are
+most of the point. The risk accepted: for players in the EU, a stored identifier sent by default is the weakest part
+of this design under the ePrivacy rule. Turning the switch off stops sending at once; Reset ID breaks the link to
+everything sent before.
 
 ## What is sent
 
@@ -64,7 +63,7 @@ to a new phone, on purpose.
 
 Every board a player starts gets a random 64-bit `game` id, kept on its saved game, never reused, never linked to the
 player. It lets a board that was abandoned in one report and finished in a later one be counted once (the later row
-wins). It is not a player identifier, so anonymous rows carry it.
+wins). It identifies a board, not a player.
 
 ### Rows
 
@@ -79,7 +78,8 @@ when it can no longer change.
 | Column | Example | Notes |
 |---|---|---|
 | `received` | 2026-12-08T09:14:03Z | written by the receiver |
-| `install` | 0b6c5e2a-… | blank when anonymous (D1) |
+| `install` | 0b6c5e2a-… | |
+| `seq` | 214 | the n-th board this install has started, so a player's boards can be put in order |
 | `game` | 5f1c9a20d3e4b7a1 | per board |
 | `app` | 1.54.412 | |
 | `platform` | android / web | |
@@ -100,6 +100,16 @@ when it can no longer change.
 | `restarts` | 0 | |
 | `first` | true | the player's first board of this puzzle |
 | `walkthrough` | finished / skipped / none | for a puzzle's first board |
+| `three` | true | the board is one of the player's Today's three that day (the starter three included) |
+| `from` | home / three / next-puzzle / easier-daily / harder-daily / random / another / easier / harder / archive / level / next-in-level / calendar / resume | how the board was opened: a Home tile, Today's three, a finish-frame button, the archive, the Levels screen, the streak calendar, or a saved game picked up again |
+| `next` | next-puzzle / easier-daily / harder-daily / random / another / easier / harder / next-in-level / next-level / done / home / left | the finish-frame button pressed after a solve; `left` is leaving by back or closing the app without one; blank unless solved |
+| `shared` | true | the share card was opened from the finish frame |
+
+**A UI row** counts what happens off the board, one row per (`install`, local date, `event`) with a `count`, so a busy
+day is a handful of rows, not one per tap: `mode-daily`, `mode-random`, `mode-levels`, `mode-training` (the mode row's
+taps), `tier-tap`, `tier-swipe`, `archive`, `stats`, `techniques`, `settings`, `rules-sheet`, `guide-link`, `hint`,
+`show-me`, `walkthrough-replay`, `training-start`, `training-pass`, `levels-screen`, `reminder-opened` (the app opened
+from the reminder). An event is a name in a fixed list in the app and the receiver; a new one is added to both.
 
 **A send row**, one per report, describes the device and settings at that moment:
 `received`, `install` (or blank), `app`, `platform`, `store`, `plays` (rows in this report), `language`, `screen`
@@ -138,33 +148,34 @@ Following `docs/REWARDS.md`, figures are derived from records, and every new rec
 
 - `game` id, `first`, `walkthrough`, `fallbacks`, `undos` and `restarts` counts on `SavedGame` (defaulted), so an
   abandoned board's row can be built from its save.
+- `seq`, `three`, `from`, `next` and `shared` on the saved game or its row (`next` is set when the finish frame is left),
+  and the day's UI counts.
 - The board-opened marker that makes "abandoned" knowable: the save already exists for every board with a move; a board
   opened and left with no move is recorded as `moves = 0`.
 - `stats_mode`, the install ID, the queue, and the last report (for "What's sent").
 
 ## Receiver: Apps Script
 
-- **One spreadsheet, owned by the owner's Google account**, tabs `plays`, `sends`, `errors`, `daily`, `Dashboard`.
+- **One spreadsheet, owned by the owner's Google account**, tabs `plays`, `ui`, `sends`, `errors`, `daily`, `Dashboard`.
   The script is a web app deployed "execute as me, anyone can call". The URL can only append; nobody calling it can
   read the Sheet. The script's source is in the repo (`stats/apps-script/`), deployed by hand.
 - **`doPost`:** parse the JSON, reject (and drop silently) anything over 64 KB, any schema but 1, an unknown puzzle id or
   tier, a malformed UUID, date or number, or more than 200 rows. Take the script lock, append all rows with one
   `setValues` per tab, return `ok`. Apps Script never sees the caller's IP address, so none is stored.
 - **Deletion on request:** a `deleteInstall(id)` function the owner runs from the editor removes every row with that
-  install ID. Anonymous rows cannot be tied to anyone, so there is nothing to delete for them.
+  install ID. Settings shows the ID, so a player can quote it.
 - **Nightly trigger** (`rollup`): rebuilds `daily` from `plays` (below), and emails the owner if the spreadsheet passes
   2 million cells.
 
 ## Sheet size
 
-A spreadsheet holds at most 10 million cells, and gets slow well before that. A play row is 22 cells and is by far
-the largest tab. At three boards a day per active player:
+A spreadsheet holds at most 10 million cells, and gets slow well before that. Plays are by far the largest tab. A play row is 26 cells; `ui` adds a few rows a day per player. At three boards a day per active player:
 
 | Daily active players | Cells a year in `plays` | Time to 10M cells |
 |---|---|---|
-| 100 | 2.4M | about 4 years |
-| 1,000 | 24M | about 5 months |
-| 10,000 | 240M | about 2 weeks |
+| 100 | 2.8M | about 3½ years |
+| 1,000 | 28M | about 4 months |
+| 10,000 | 285M | about 2 weeks |
 
 Today's evidence suggests the first row: about 1,000 GitHub downloads in total across every release, plus Play
 (not visible from here) and the web.
@@ -181,13 +192,12 @@ In the same spreadsheet: a `daily` tab built nightly, and a `Dashboard` tab of c
 **Decide (D5):** Sheets charts (recommended to start: nothing else to set up) or Looker Studio (free, reads the Sheet,
 nicer filters, one more thing to maintain).
 
-`daily`: one row per (date, puzzle, tier, mode, store): plays, solved, abandoned, lost, distinct installs (consented
-rows), median and 90th-percentile seconds, hints per play, fallbacks per play, first boards, walkthroughs finished and
+`daily`: one row per (date, puzzle, tier, mode, store): plays, solved, abandoned, lost, distinct installs, median and 90th-percentile seconds, hints per play, fallbacks per play, first boards, walkthroughs finished and
 skipped. Duplicates removed by (`game`, `result`), and a `game` that was abandoned then solved counts once, as solved.
 
 The panels, top to bottom:
 
-1. **Headline, last 7 and 30 days:** plays, solve rate, consented players active, reports received, share by store and
+1. **Headline, last 7 and 30 days:** plays, solve rate, players active, reports received, share by store and
    platform.
 2. **Popularity:** plays by puzzle, split by mode (daily, archive, random, level); the 39 puzzles ranked.
 3. **Tier ladder:** per puzzle, solve rate and median time on each tier side by side, flagged red where a harder tier
@@ -198,11 +208,23 @@ The panels, top to bottom:
 6. **Hints:** hints per solve and fallback rate per puzzle and tier, beside the rates `docs/TEACHING.md` measured on
    synthetic walks; the techniques hinted most, per puzzle (from `taught`).
 7. **New players:** walkthrough finished vs skipped per puzzle, and the first board's solve rate for each.
-8. **Retention (consented installs only):** weekly cohorts by first report, share still sending in weeks 1-8.
+8. **Retention:** weekly cohorts by first report, share still sending in weeks 1-8.
 9. **Levels:** players reaching each level, and where they stop.
 10. **Settings and devices:** Classic vs Arcade, dark mode, reduced motion, font scale, language, screen class,
     reminder on, app version adoption.
 11. **Errors** (if D4): crashes per version and puzzle.
+12. **Today's three:** per player-day with any play, how many of the three were solved (0, 1, 2, 3), and the share of
+    active players who finish all three; which slot (quick, mid-weight, words) is skipped most.
+13. **Modes:** share of plays and of players in daily, archive, random and levels, and the mode row's taps; players who
+    have ever used each mode.
+14. **After a solve:** the finish-frame choice (`next`) by mode, with `left` and `done` shown, so a button nobody presses
+    stands out; how often the share card is opened.
+15. **How boards are opened:** `from` by mode, and the step from one board to the next (`next` of one row against
+    `from` of the player's next `seq`).
+16. **Play patterns:** each active player's last 30 days sorted into a pattern by the order of their boards (`seq`):
+    *tier ladder* (one puzzle, tiers in order: Standard, Hard, Expert, then the next puzzle), *puzzle sweep* (many
+    puzzles on one tier), *Today's three only*, *one favourite*, *levels*, *mixed*. The rules are in the rollup script,
+    so a new pattern is a code change, not a column.
 
 ## Insights it should give
 
@@ -210,7 +232,7 @@ Each is a question, what answers it, and the decision it feeds.
 
 | Question | From | Feeds |
 |---|---|---|
-| Which puzzles do people choose, and come back to? | plays by puzzle and mode; repeat plays per consented install | which puzzles get work, which are candidates to drop from Today's three or the home order |
+| Which puzzles do people choose, and come back to? | plays by puzzle and mode; repeat plays per install | which puzzles get work, which are candidates to drop from Today's three or the home order |
 | Are the tiers really ordered? | panel 3 | tier retuning (`TierNotes`, generator gates); the first real check of the measured "tier depth" |
 | Which boards are too hard? | panel 5 | a generator fix, or a technique to teach; regenerate the board from its date |
 | Which techniques do players need explained? | `taught` counts, hints per solve | walkthrough content, Training courses, guide pages |
@@ -222,6 +244,10 @@ Each is a question, what answers it, and the decision it feeds.
 | Who's Who graph or table? Quartets? | lab plays (if D3) | issue #525; whether Quartets graduates |
 | When do people play? | `hour` (if D2) | the reminder's default hour |
 | Is it slow or crashing anywhere? | errors and median times by version (if D4) | release regressions |
+| Are people doing Today's three? | panel 12 | whether the three earns its place on Home; which slot to change |
+| Are people using Random and Levels? | panel 13 | where to put effort among the modes; whether the mode row is understood |
+| Which finish-frame buttons get used? | panel 14 | dropping or reordering buttons nobody presses (e.g. "Next puzzle" for players who ladder the tiers) |
+| How do people move through a session? | panels 15 and 16 | a button for the common path, e.g. "Harder daily" first for tier-ladder players |
 | Mis-taps and friction | undos and restarts per move, per puzzle | input fixes (drag, double-tap timing) |
 | Population solve times | panel 3's medians | baselines `docs/REWARDS.md` says need real data; never shown to players as a percentile, the sample is biased |
 
@@ -248,7 +274,7 @@ All in the release that adds sending, so no published claim is ever wrong:
 - README (offline section and the permissions line), the web "Get the app" card (`WebPlatform.kt`), the manifest
   comment, `Notice.kt`'s doc comment, `docs/play/LISTING.md`'s Data safety notes.
 - Play Console Data safety (the owner, by hand, before that release reaches Play): app activity and diagnostics
-  collected for analytics, not shared, encrypted in transit, deletion on request; whether optional depends on D1.
+  collected for analytics, not shared, encrypted in transit, deletion on request, optional (it can be turned off).
 - The developer notice (`Notice.current`, "Thinking about stats") promised a tap-to-send button and no internet
   access. It is replaced, in the same release, by a notice saying what changed (draft below).
 - "What's new" (`changelogs/default.txt`) and the `version.txt` middle number (a new setting).
@@ -272,7 +298,7 @@ All in the release that adds sending, so no published claim is ever wrong:
 
 | | Question | Recommended |
 |---|---|---|
-| D1 | Default-on players: anonymous rows, or with the install ID? | Anonymous; the ID only with a yes |
+| D1 | Default-on players: anonymous rows, or with the install ID? | Settled 2026-12-07: the ID, for everyone who sends |
 | D2 | Send the hour a board ended? | Yes (reminder hour; harmless) |
 | D3 | Send lab puzzles' plays? | Yes, marked `lab`; never in totals |
 | D4 | Crash reports in v1? | Yes |
