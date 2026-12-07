@@ -71,6 +71,9 @@ fun rememberReminderSchedule(): (Boolean, Int) -> Unit {
     return remember(context) { { on, hour -> DailyReminder.schedule(context, on, hour) } }
 }
 
+/** On the reminder's open intent: MainActivity counts the open (`reminder-opened`). */
+internal const val EXTRA_FROM_REMINDER = "com.joebywan.daybook.FROM_REMINDER"
+
 internal object DailyReminder {
     private const val CHANNEL = "daily_reminder"
     private const val NOTIFICATION_ID = 1
@@ -132,8 +135,10 @@ internal object DailyReminder {
             )
         }
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE,
+            context, 0,
+            // The extra lets the app count an open from the reminder (`reminder-opened`, docs/stats-reporting.md).
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_FROM_REMINDER, true),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val note = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)

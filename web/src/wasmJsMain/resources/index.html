@@ -6,7 +6,7 @@
        allowed by their sha256: edit one and its hash here must change too, or the browser refuses it (the console
        says so, with the new hash). The second style hash is the <style> Compose puts in its canvas's shadow root, so a
        Compose upgrade can change it the same way. 'wasm-unsafe-eval' is what lets the page compile its own .wasm. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-alhfQJbIifQLfdz+SWWdaTrt6A4dXfAiqNWFKoPxXZA=' 'sha256-XwJvRn+ByUiDox172VpzmszzbXnt8GYevtWvUziRBWk='; style-src 'self' 'sha256-TNck8G4F2gcf6wux3LOX4NZ7Z2ktjKNlgMvcAQQHxMg=' 'sha256-2DtT88WYuzB8DiHdoLqEYkONEwxf9gqsOdTY44QuLA4='; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-alhfQJbIifQLfdz+SWWdaTrt6A4dXfAiqNWFKoPxXZA=' 'sha256-XwJvRn+ByUiDox172VpzmszzbXnt8GYevtWvUziRBWk='; style-src 'self' 'sha256-TNck8G4F2gcf6wux3LOX4NZ7Z2ktjKNlgMvcAQQHxMg=' 'sha256-2DtT88WYuzB8DiHdoLqEYkONEwxf9gqsOdTY44QuLA4='; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <!-- viewport-fit=cover lets the page reach under the notch; the safe-area insets below put the
        board back inside it. Zoom is off because a pinch or double-tap zoom mid-puzzle is never
        what the player meant on a board that is itself driven by taps. -->

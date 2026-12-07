@@ -56,6 +56,15 @@ import com.joebywan.daybook.ui.home.SegmentedControl
 import com.joebywan.daybook.ui.home.LookSetting
 import com.joebywan.daybook.ui.theme.Appearance
 import com.joebywan.daybook.ui.theme.Look
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontFamily
+import com.joebywan.daybook.platform.rememberCopyText
+import com.joebywan.daybook.stats.LocalStats
+import com.joebywan.daybook.stats.StatsMode
+import com.joebywan.daybook.stats.StatsPayload
 
 /**
  * The player's switches. Reached from the gear on Home; the system back button (or, on the web,
@@ -145,6 +154,7 @@ fun SettingsScreen(
                     onChecked = onTestPuzzles,
                 )
             }
+            item { StatsSetting() }
             item { HelpRows() }
             item { RateRow(rateLink) }
             item { Credits() }
@@ -364,6 +374,7 @@ private fun SettingSwitch(
 @Composable
 private fun HelpRows() {
     val scheme = MaterialTheme.colorScheme
+    val stats = LocalStats.current
     val openUrl = rememberOpenUrl()
     val version = rememberAppVersion()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -376,7 +387,10 @@ private fun HelpRows() {
         LinkRow(
             "Player guide",
             "How every puzzle works, with worked examples of the techniques the hints teach. Opens in your browser.",
-        ) { openUrl(GUIDE_URL) }
+        ) {
+            stats?.event("guide-link")
+            openUrl(GUIDE_URL)
+        }
         // The developer's latest notice (core/Notice.kt), to read again after it was dismissed on launch.
         Notice.current?.let { notice ->
             var open by remember { mutableStateOf(false) }
@@ -406,5 +420,81 @@ private fun TrainingRow(onOpen: () -> Unit) {
             .padding(14.dp),
     ) {
         CardText("Training", "Practise the hints' techniques one at a time, on real boards.")
+    }
+}
+
+/**
+ * Puzzle stats (`docs/stats-reporting.md`): the switch, "What's sent" (the last report, laid out to read) and the install
+ * ID, to copy (a player quotes it to have their rows deleted) or reset (what is sent next is not linked to what went
+ * before). Turning the switch either way also answers Home's one card. It reads and writes the launch preferences itself.
+ */
+@Composable
+private fun StatsSetting() {
+    val prefs = rememberLaunchPreferences()
+    val recorder = LocalStats.current
+    val mode by prefs.statsMode.collectAsState(null)
+    val install by prefs.statsInstall.collectAsState(null)
+    val report by prefs.statsLastReport.collectAsState(null)
+    val scope = rememberCoroutineScope()
+    val copy = rememberCopyText()
+    var showReport by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    fun set(on: Boolean) {
+        val picked = if (on) StatsMode.YES else StatsMode.NO
+        if (recorder != null) recorder.setMode(picked) else scope.launch { prefs.setStatsMode(picked) }
+    }
+    Column(Modifier.fillMaxWidth().card(scheme.surface)) {
+        SettingSwitch(
+            title = "Send puzzle stats",
+            detail = "A few numbers about the puzzles you play: which ones, how long they took, whether you finished, " +
+                "and the hints you used, so the developer can see which puzzles people enjoy and which daily boards are " +
+                "too hard. No name, account or location, and nothing you type.",
+            checked = mode?.sends == true,
+            onChecked = ::set,
+        )
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+            val id = install?.takeIf { it.isNotEmpty() }
+            SelectionContainer {
+                Text(
+                    if (id != null) "Install ID: $id" else "Install ID: made with the first report sent.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { showReport = true }) { Text("What's sent") }
+                if (id != null) {
+                    TextButton(onClick = { copy(id) }) { Text("Copy ID") }
+                    TextButton(onClick = { recorder?.resetId() ?: scope.launch { prefs.setStatsInstall("") } }) { Text("Reset ID") }
+                }
+            }
+        }
+    }
+    if (showReport) {
+        AlertDialog(
+            onDismissRequest = { showReport = false },
+            title = { Text("What's sent") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val last = report?.takeIf { it.isNotEmpty() }
+                    Text(
+                        if (last == null) "Nothing has been sent yet. Each report lists the boards played since the last: the " +
+                            "puzzle, tier and mode, the board's date, when it ended, how long it took, the moves, hints " +
+                            "and undos, and how it was opened and left. With it go the screens opened each day, your " +
+                            "settings (look, dark mode, text size, reduced motion), your streak, level and Training " +
+                            "count, the app's version and the install ID."
+                        else "The last report, exactly as it was sent:",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (last != null) {
+                        Spacer(Modifier.height(8.dp))
+                        SelectionContainer {
+                            Text(StatsPayload.readable(last), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showReport = false }) { Text("Close") } },
+        )
     }
 }

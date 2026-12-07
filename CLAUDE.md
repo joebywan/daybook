@@ -1350,6 +1350,29 @@ Settings. Android: `platform/AndroidReminder.kt` (in `web/build.gradle.kts`'s `a
   daily is solved today, the reminder is off, or it is before 5 am. The text (`reminderText`) greets for the time of day,
   says how much of the day is left and invites; no streaks, no loss framing, no follow-ups (`ReminderTest` guards the words).
 
+## Analytics (puzzle stats)
+
+A small report of finished boards, the day's UI counts, device settings and crash traces, POSTed as `text/plain` JSON
+to an Apps Script web app that appends to the owner's Sheet. Design and every field: `docs/stats-reporting.md`.
+`stats/Stats.kt` (constants, the consent rule, small pure helpers), `stats/StatsPayload.kt` (the report and its
+batching), `stats/StatsRecorder.kt` (the board ledger, queues and sending), `ui/home/StatsOffer.kt`, Settings'
+`StatsSetting`, the seam's `postStats`, `secureRandomBytes`, crash capture and `statsInstallSource`.
+
+- **`Stats.ENDPOINT` empty means no network at all**: nothing is sent and no request is made. It is filled in only
+  once the receiver is deployed and Play's Data safety form says what is collected.
+- **Consent is decided once and never escalated** (`StatsMode.decide`, the `stats_mode` launch preference): a new Play
+  install or a new web player starts `on` (the welcome says so), everyone else, and anyone with progress from before,
+  `ask` (one Home card after a solve). Only the player moves it towards sending; a later installer change (Play taking
+  over an F-Droid install) never does. `off` drops what is queued; rows are queued only while sending is allowed.
+- **The report is a contract shared with `stats/apps-script/Code.gs`**, which drops a report that breaks it without a
+  word: the enums, the puzzle ids (all and lab) and the UI events. A new puzzle or event goes in both, in the same
+  change (`StatsPayloadTest` compares the lists). Each request stays under 64 KB (`BODY_BUDGET_BYTES`, measured on the
+  encoded bytes), at most 200 plays, 200 UI rows and 5 errors.
+- **Rows are finished facts** (the Sheet only appends): a board's row is written when it is solved, lost, or left
+  unsolved past the local day it was last played (`abandoned`); its `next` waits for the finish frame's button (or
+  `left`). The ledger is `stats_open` in progress, not the saved game, since saves are cleared and evicted.
+- Keep "works totally offline", "no account" and "no ads" true: a failed send costs nothing and shows nothing.
+
 ## Typography
 
 Fredoka (SIL OFL) on both builds, applied by each seam's `platformTypography` via `Typography.withFamily`;

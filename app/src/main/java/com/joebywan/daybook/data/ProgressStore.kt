@@ -194,6 +194,11 @@ data class SavedGame(
      * Defaulted: an older save loads with none.
      */
     val taught: List<String> = emptyList(),
+    /**
+     * Counted hints whose step fell back on the stored answer (`Deduction.fallback`), for analytics' play row
+     * (`docs/stats-reporting.md`). Defaulted: an older save loads with none.
+     */
+    val fallbacks: Int = 0,
 ) {
     /**
      * Keeps only the tail of the undo stack. Every entry is a whole board, so a Sudoku Expert game
@@ -335,7 +340,8 @@ object KeptCards {
 }
 
 /**
- * All saved progress. Local only — there is no account, no sync and no network permission.
+ * All saved progress. Local only: there is no account and no sync. (Analytics, `stats/StatsRecorder.kt`, keeps its own
+ * keys in this file and sends only rows about the boards played, never these records.)
  *
  * [store] is the [KeyValueStore.PROGRESS] file: DataStore on Android, `localStorage` on the web.
  */

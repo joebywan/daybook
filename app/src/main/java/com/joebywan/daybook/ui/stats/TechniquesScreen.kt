@@ -50,6 +50,7 @@ fun TechniquesScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val openUrl = rememberOpenUrl()
+    val stats = com.joebywan.daybook.stats.LocalStats.current
     Column(
         Modifier.fillMaxSize().background(scheme.background).windowInsetsPadding(WindowInsets.safeDrawing),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -97,7 +98,7 @@ fun TechniquesScreen(
                         // Under the name, not beside it: two links beside a long name squeeze it to a word a line.
                         // 16dp + a link's own 10dp padding starts them under the name.
                         Row(Modifier.padding(start = 16.dp)) {
-                            TechniqueLink("Guide") { openUrl(guideUrl(p.puzzleId, t.id)) }
+                            TechniqueLink("Guide") { stats?.event("guide-link"); openUrl(guideUrl(p.puzzleId, t.id)) }
                             if (t.id in trained) TechniqueLink("Practise") { onPractise(p.puzzleId, t.id) }
                         }
                     }

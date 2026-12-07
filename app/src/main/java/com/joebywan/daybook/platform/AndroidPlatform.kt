@@ -2,6 +2,8 @@ package com.joebywan.daybook.platform
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
@@ -37,6 +39,11 @@ import com.joebywan.daybook.data.DataStoreKeyValueStore
 import com.joebywan.daybook.data.KeyValueStore
 import com.joebywan.daybook.data.preferencesFile
 import com.joebywan.daybook.puzzles.PuzzleState
+import com.joebywan.daybook.stats.CrashReport
+import com.joebywan.daybook.stats.InstallSource
+import com.joebywan.daybook.stats.Stats
+import com.joebywan.daybook.stats.appVersionOf
+import com.joebywan.daybook.stats.languageOf
 import com.joebywan.daybook.ui.Haptics
 import com.joebywan.daybook.ui.settings.githubRateLink
 import com.joebywan.daybook.ui.settings.RateLink
@@ -50,6 +57,10 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinLocalDate
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.SecureRandom
+import java.util.Locale
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.format.DateTimeFormatter
@@ -358,5 +369,128 @@ private fun openUri(context: Context, uri: String, fallback: String? = null) {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
         if (fallback != null) openUri(context, fallback)
+    }
+}
+
+
+// Analytics (`stats/`, docs/stats-reporting.md): what the recorder needs from the platform.
+
+private var appContext: Context? = null
+
+/** The application, for the analytics seam below; set by MainActivity before anything is drawn. */
+fun initPlatform(context: Context) {
+    if (appContext != null) return
+    appContext = context.applicationContext
+    installCrashHandler(context.applicationContext)
+}
+
+/** The report's `platform`. */
+const val STATS_PLATFORM: String = "android"
+
+/** Where this install came from: Play by its installer, anything else (F-Droid, a downloaded APK, none) not. */
+fun statsInstallSource(): InstallSource = InstallSource.ofInstaller(appContext?.let(::installerOf))
+
+/** The version name, `1.54.412` on a release. */
+fun statsAppVersion(): String = appVersionOf(
+    appContext?.let { c -> runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull() } ?: "0",
+)
+
+/** The device's language, `en`. */
+fun statsLanguage(): String = languageOf(Locale.getDefault().language)
+
+/** The local hour, 0 to 23. */
+fun currentHour(): Int = java.time.LocalTime.now().hour
+
+private val secureRandom by lazy { SecureRandom() }
+
+/** [n] bytes from `SecureRandom`, for the install ID and game ids. */
+fun secureRandomBytes(n: Int): ByteArray = ByteArray(n).also(secureRandom::nextBytes)
+
+/**
+ * POSTs [body] as `text/plain` to [url] off the main thread; true on a 2xx. Apps Script answers through a redirect, which
+ * is followed. Any failure is false and says nothing.
+ */
+suspend fun postStats(url: String, body: String): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("Content-Type", "text/plain; charset=utf-8")
+            connection.outputStream.use { it.write(body.encodeToByteArray()) }
+            val code = connection.responseCode
+            runCatching { connection.inputStream.use { it.readBytes() } }
+            code in 200..299
+        } finally {
+            connection.disconnect()
+        }
+    } catch (_: Exception) {
+        false
+    }
+}
+
+@Volatile
+private var puzzleOnScreen: String = ""
+
+/** The puzzle being played, "" off a board: what a crash report says it happened on. */
+fun noteScreenPuzzle(id: String) {
+    puzzleOnScreen = id
+}
+
+private const val CRASH_FILE = "stats_crashes.txt"
+
+/**
+ * Keeps an uncaught exception's trace in a file of its own, written there and then on the dying thread (the stores are
+ * asynchronous), then lets the system's handler crash the app as before. Read and cleared at the next launch.
+ */
+private fun installCrashHandler(context: Context) {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        try {
+            val line = listOf(System.currentTimeMillis().toString(), puzzleOnScreen, error.stackTraceToString().take(Stats.MAX_TRACE))
+                .joinToString("\u0001") { it.replace('\u0001', ' ').replace('\u0002', ' ') }
+            File(context.filesDir, CRASH_FILE).appendText(line + "\u0002")
+        } catch (_: Throwable) {
+            // A crash report must never stop the crash reaching the system.
+        }
+        previous?.uncaughtException(thread, error)
+    }
+}
+
+/** The crashes kept since the last launch ([installCrashHandler]), at most the last few, and forgets them. */
+fun takeCrashReports(): List<CrashReport> {
+    val file = appContext?.let { File(it.filesDir, CRASH_FILE) } ?: return emptyList()
+    if (!file.exists()) return emptyList()
+    val text = runCatching { file.readText() }.getOrDefault("")
+    file.delete()
+    return text.split('\u0002').filter { it.isNotBlank() }.mapNotNull { line ->
+        val parts = line.split('\u0001')
+        val millis = parts.getOrNull(0)?.toLongOrNull()
+        if (parts.size != 3 || millis == null) null else CrashReport(millis, parts[1], parts[2])
+    }.takeLast(Stats.MAX_ERRORS)
+}
+
+/** Set when the app was opened from the daily reminder's notification; read once. */
+@Volatile
+private var fromReminder = false
+
+/** The reminder's notification opened the app (MainActivity reads its intent). */
+fun noteOpenedFromReminder() {
+    fromReminder = true
+}
+
+fun takeOpenedFromReminder(): Boolean = fromReminder.also { fromReminder = false }
+
+/** Puts [text] on the clipboard (Settings' install ID). */
+@Composable
+fun rememberCopyText(): (String) -> Unit {
+    val context = LocalContext.current
+    return remember(context) {
+        { text ->
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Daybook install ID", text))
+        }
     }
 }

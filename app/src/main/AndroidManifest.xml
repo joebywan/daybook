@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Deliberately no INTERNET permission. Everything is generated on device. -->
+    <!-- Puzzle stats only (stats/, docs/stats-reporting.md): a small report to the developer's receiver, which the player
+         can turn off in Settings, and nothing at all while Stats.ENDPOINT is empty. Every board is still generated on
+         device and every puzzle works offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- The daily reminder, off unless the player turns it on (ui/home/Reminder.kt, platform/AndroidReminder.kt).
          Notifications are asked for only then; the boot permission only sets its alarm again. -->

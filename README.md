@@ -5,7 +5,8 @@
 A daily logic-puzzle app for Android and the web. A new set of puzzles every day, the entire back
 catalogue open from day one.
 
-No ads. No subscription. No accounts. No network permission in the manifest at all.
+No ads. No subscription. No accounts. Every puzzle works offline; the only thing the app sends is a few
+puzzle stats, which Settings shows and turns off ([PRIVACY.md](PRIVACY.md)).
 
 Each puzzle has a page in the **[player guide](https://knowhowit.com.au/daybook/guide/)**, linked from its rules; links open your browser.
 
@@ -59,6 +60,10 @@ version, forever, with nothing downloaded.
 
 That one decision is what removes the paywall. There is no archive to host, so there is no archive
 to charge for — "play any past day" is just asking for a different date.
+
+Nothing a board needs comes over the network. The app's one use of it is the optional puzzle stats
+(`stats/`, [`docs/stats-reporting.md`](docs/stats-reporting.md)), sent when there is a connection and
+silently skipped when there is not.
 
 ## The puzzles
 
@@ -370,8 +375,8 @@ Google's copy comes from, and the choice is effectively permanent:
    the same string, in `keystore-password.txt` (no trailing newline).
 3. **Fill in the declarations:** privacy policy URL, data safety, content rating, target audience,
    ads (none). [`PRIVACY.md`](PRIVACY.md) is written for this — its rendered GitHub URL works as
-   the policy link, and the data safety answers are all "no data collected", which is true: the app
-   declares no `INTERNET` permission.
+   the policy link. Data safety: app activity and diagnostics are collected for analytics, not
+   shared, encrypted in transit, deletable on request, and optional (the puzzle stats switch in Settings).
 4. **Upload one bundle by hand** (done 2026-10-02). Play will not accept API uploads for an app
    that has never had a release created in the console.
 5. **Make a service account:** Google Cloud Console → IAM → Service Accounts → create → create a
