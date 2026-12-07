@@ -1,5 +1,2 @@
-- Home: a tile drags to another row again when a name wraps, and every tile is one height.
-- Word Wheel's hints give the clue first, then a second clue and a letter, before the whole word.
-- Shikaku shows the size of the rectangle you are drawing, beside your finger.
-- Dragging on Shikaku, Thermometers, Tally, Tents, Kings, Lamps and LITS tints the row and column under your finger.
-- Cage Sudoku colours its cages, with bigger totals and bolder 3x3 lines, so the board is easier on the eyes.
+- Puzzle stats: Daybook can send a few numbers about the puzzles you play (which ones, how long, the hints you used) so I can see what to make better. No name, account or location. Settings shows exactly what's sent and turns it off; if you installed before this, you're asked first.
+- Every puzzle still works offline.

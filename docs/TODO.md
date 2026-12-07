@@ -109,13 +109,13 @@ Design and decisions: `docs/REWARDS.md`. Items 1 (streak, `core/Streak.kt`), 2 a
 
 ## Infrastructure
 
-- [ ] **Analytics to a Google Sheet.** Design, agreed 2026-12-07: `docs/stats-reporting.md` (replaces the opt-in Send
-  button and the Cloudflare receiver). The app gets `INTERNET`, keeps "works totally offline", reports by default on
-  new Play and web installs (a switch turns it off) and asks everyone else once; an Apps Script web app appends to a
-  Sheet the owner owns. Left: retire `stats/` and `stats.yml` and the live Worker and D1; the Apps Script receiver,
-  rollup and dashboard; the app's recording, sending, consent UI, crash reports and new notice; every "collects
-  nothing" / "no internet" claim changed in the same release; Play Data safety (owner, by hand, before that release
-  reaches Play); a note in the `fdroiddata` merge request. *L.*
+- [ ] **Analytics to a Google Sheet: switch it on.** Design `docs/stats-reporting.md`; the receiver is
+  `stats/apps-script/`, the app's side is `stats/` in the app (recording, queue, sending, consent, Settings, crash
+  reports, the "About stats" notice, the published claims). Nothing is sent until `Stats.ENDPOINT` holds the deployed
+  web app's URL. Left, in order: deploy the Apps Script and put its URL in `Stats.ENDPOINT`; the owner updates Play's
+  Data safety form by hand before that release reaches Play (`docs/play/LISTING.md`); a note in the `fdroiddata` merge
+  request for that release (no Tracking anti-feature expected, with a link to the design); retire the old Worker
+  receiver and D1 database if they are still live. Then: a Training practice is not reported (D4 left it out of v1). *M.*
 
 - [ ] **Can Renovate's token update workflow files?** No Renovate PR among the last 60 touched `.github/`, and GitHub
   normally refuses workflow changes from a token without the `workflows` permission. If a GitHub Actions update fails on

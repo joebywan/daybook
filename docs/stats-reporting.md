@@ -154,6 +154,28 @@ Following `docs/REWARDS.md`, figures are derived from records, and every new rec
   opened and left with no move is recorded as `moves = 0`.
 - `stats_mode`, the install ID, the queue, and the last report (for "What's sent").
 
+### As built (where the app differs from the above)
+
+- **A board ledger, not the saved game.** `game`, `seq`, `from`, `first`, `three`, `walkthrough`, `next` and `shared`
+  live in `stats_open` (progress store, `stats/StatsRecorder.kt`), one entry per board key, because a save is cleared
+  on a solve and can be evicted, and an abandoned board's row must still be built. Only `fallbacks` went on
+  `SavedGame` (defaulted). `undos` and `restarts` are derived from the save's play log, not new counters.
+- **Rows are queued only while sending is allowed** (`on` or `yes`), and turning it off drops the queue, so nothing
+  played while `ask` or `no` is sent later. The ledger itself is kept, so a board opened before a yes still ends once.
+- **UI counts go only for finished local days**, so a day's count is one row, never a running total sent twice.
+- **`from`:** "New board" on a random board's finish frame is `another`; a "Next level" press opens the next level's
+  first board with `from = next-in-level` (its `next` is still `next-level`). `resume` is only for a board the ledger
+  had not seen (a save from before this build, or one picked up from Home's continue row).
+- **Each request stays under a 60 KB budget measured on its encoded bytes** as well as the row caps (the receiver drops
+  a body over 64 KB, and 200 plays can exceed it); a big queue goes in several requests, at most five per send.
+  `taught` is cut to 4000 characters and `app` is always three numbers (`1.53` on a local build becomes `1.53.0`), the
+  receiver's rules.
+- **The 10-minute throttle counts an attempt**, not only a success, so a failing receiver is not hit on every solve.
+- **Crash capture:** Android writes the trace to a file in the uncaught-exception handler (then hands on to the system's);
+  the web listens for `error` and `unhandledrejection` and keeps the last five in `localStorage`. Both are read and
+  sent with the next report. `language` is `und` when the system gives none the receiver accepts.
+- **The install ID is made on the first send**, so a player who never sends never has one.
+
 ## Receiver: Apps Script
 
 - **One spreadsheet, owned by the owner's Google account**, tabs `plays`, `ui`, `sends`, `errors`, `daily`, `Dashboard`.

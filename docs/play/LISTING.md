@@ -66,12 +66,15 @@ way they are reviewed in the PR before they reach Play. This is part of the same
 - **Target audience:** 13 and over (13-15, 16-17, 18+). Not designed for children, which avoids the
   Families policy requirements; there is nothing in the app that would fail them, so this is a choice
   and not a necessity.
-- **Data safety:** "Does your app collect or share any of the required user data types?" **No.**
-  Data is not encrypted in transit because it is never transmitted: the manifest has no `INTERNET`
-  permission. Account creation: none. Data deletion: not applicable (uninstalling removes
-  everything). Auto Backup is on for the progress file (`app/src/main/res/xml/backup_rules.xml`);
+- **Data safety** (from the puzzle stats release, `docs/stats-reporting.md`; the owner updates the form by hand
+  before that release reaches Play): **Yes**, collected, **not shared**. App activity (app interactions: boards
+  played, hints, buttons; other actions) and App info and performance (crash logs, diagnostics), for **Analytics**.
+  Collection is **optional** (on by default for a new Play install, said on the welcome screen; off in Settings).
+  Encrypted in transit (HTTPS to Google Apps Script). Users can ask for deletion (email with the install ID,
+  `PRIVACY.md`). Not linked to identity: no name, account, location or device identifier, only a random install ID
+  the player can reset. Account creation: none. Auto Backup is on for the progress file (`app/src/main/res/xml/backup_rules.xml`);
   that is the device's own backup to the user's Google account, not collection by the developer.
-- **Permissions:** none requested.
+- **Permissions:** `INTERNET` (puzzle stats only), and `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` for the reminder.
 - **Government app, financial features, health features, news app:** no to all.
 - **Advertising ID:** the app does not use it (it declares no permission for it).
 - **Target API / architecture:** targetSdk 36, minSdk 25 (Android 7.1; `java.time` is desugared). The only native libraries are AndroidX's

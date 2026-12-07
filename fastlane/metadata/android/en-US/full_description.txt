@@ -1,4 +1,4 @@
-Daily Sudoku, killer sudoku, nonograms, word games and logic puzzles, free and with no ads. No account, no internet needed, and every past day is open from the start.
+Daily Sudoku, killer sudoku, nonograms, word games and logic puzzles, free and with no ads. No account, every puzzle works offline, and every past day is open from the start.
 
 Every day brings a fresh set of classic pencil puzzles and brain games, each in three difficulties (Standard, Hard and Expert). The grid puzzles are built so they have exactly one answer you can reach by reasoning alone, with nothing to guess. Play one a day or as many as you like: a streak needs just one solve.
 
@@ -26,7 +26,7 @@ LEVELS AND ACHIEVEMENTS
 Levels give you five boards from five different puzzles at a time; finish them and the next level opens. Achievements mark the milestones along the way, from your first Expert board to a week-long streak.
 
 NO ADS. NO SUBSCRIPTION. NO ACCOUNT.
-There are no adverts, no paywall, no sign-in and no in-app purchases. The app does not even ask for network access, so these are true offline puzzles: they work on a plane, on a train and in a tunnel.
+There are no adverts, no paywall, no sign-in and no in-app purchases. Every puzzle is made on your device, so they are true offline puzzles: they work on a plane, on a train and in a tunnel.
 
 THE WHOLE ARCHIVE, FROM DAY ONE
 Puzzles are made on your device from the date, so every past day is already there. Missed a week? Play it. Want more? Switch to Random boards at any difficulty.
@@ -35,7 +35,7 @@ KEEP YOUR STREAK
 Track your daily streak, your times and your statistics, all stored privately on your phone.
 
 PRIVATE BY DESIGN
-Daybook collects nothing. No analytics, no trackers, no third-party SDKs. Your progress never leaves your device.
+No trackers, no third-party SDKs, no name, account or location. Daybook sends a few anonymous puzzle stats (which puzzles you play, how long they take, the hints you use) so the developer can see what to make better; see exactly what's sent, or turn it off, in Settings. Your progress stays on your device.
 
 PHONES AND TABLETS
 Turn your phone on its side or play on a tablet and the board sits beside the controls.
