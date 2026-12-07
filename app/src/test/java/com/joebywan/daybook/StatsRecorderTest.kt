@@ -93,6 +93,21 @@ class StatsRecorderTest {
     }
 
     @Test
+    fun aPlayerAlreadyWelcomedWithNothingPlayedIsAskedNotDefaultedOn() = runBlocking {
+        val prefs = LaunchPreferences(MemoryStore())
+        prefs.setWelcomed()
+        prefs.settleStatsMode({ false }, { InstallSource.PLAY })
+        assertEquals(StatsMode.ASK, prefs.statsMode.first())
+    }
+
+    @Test
+    fun aNewPlayPlayerNotYetWelcomedIsDefaultedOn() = runBlocking {
+        val prefs = LaunchPreferences(MemoryStore())
+        prefs.settleStatsMode({ false }, { InstallSource.PLAY })
+        assertEquals(StatsMode.ON, prefs.statsMode.first())
+    }
+
+    @Test
     fun settlingWritesOnceAndALaterInstallerChangesNothing() = runBlocking {
         val launch = MemoryStore()
         val prefs = LaunchPreferences(launch)

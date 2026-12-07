@@ -256,9 +256,15 @@ class LaunchPreferences(private val store: KeyValueStore) {
 
     suspend fun setStatsMode(mode: StatsMode) = store.putString(KEY_STATS_MODE, mode.key)
 
-    /** Stores [StatsMode.decide]'s answer the first time; a stored mode is never touched again. */
+    /**
+     * Stores [StatsMode.decide]'s answer the first time; a stored mode is never touched again. A player already welcomed
+     * counts as one from before this build even with nothing played (they tapped Start and left): the welcome that would
+     * tell them stats are on never shows again, so they are asked instead.
+     */
     suspend fun settleStatsMode(hasPlayed: suspend () -> Boolean, source: () -> InstallSource) {
-        if (StatsMode.of(store.string(KEY_STATS_MODE).first()) == null) setStatsMode(StatsMode.decide(null, hasPlayed(), source()))
+        if (StatsMode.of(store.string(KEY_STATS_MODE).first()) != null) return
+        val existing = store.string(KEY_WELCOMED).first() != null || hasPlayed()
+        setStatsMode(StatsMode.decide(null, existing, source()))
     }
 
     /** The install ID, "" or null until the first report that carries it (and after Reset ID). */
