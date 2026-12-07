@@ -1,2 +1,0 @@
-# Wrangler's local state and cache (cache/cf.json holds the location of the machine that ran it).
-.wrangler/
