@@ -68,11 +68,12 @@ way they are reviewed in the PR before they reach Play. This is part of the same
   and not a necessity.
 - **Data safety** (from the puzzle stats release, `docs/stats-reporting.md`; the owner updates the form by hand
   before that release reaches Play): **Yes**, collected, **not shared**. App activity (app interactions: boards
-  played, hints, buttons; other actions) and App info and performance (crash logs, diagnostics), for **Analytics**.
+  played, hints, buttons), App info and performance (crash logs, diagnostics) and Device or other IDs (the random
+  install ID: Google counts app-scoped IDs such as a Firebase installation ID), each collected, not ephemeral, for
+  **Analytics**. Deletion link: the privacy policy. Entered and saved in the console 2026-12-07.
   Collection is **optional** (on by default for a new Play install, said on the welcome screen; off in Settings).
   Encrypted in transit (HTTPS to Google Apps Script). Users can ask for deletion (email with the install ID,
-  `PRIVACY.md`). Not linked to identity: no name, account, location or device identifier, only a random install ID
-  the player can reset. Account creation: none. Auto Backup is on for the progress file (`app/src/main/res/xml/backup_rules.xml`);
+  `PRIVACY.md`). Not linked to identity: no name, account or location, only the random install ID. Account creation: none. Auto Backup is on for the progress file (`app/src/main/res/xml/backup_rules.xml`);
   that is the device's own backup to the user's Google account, not collection by the developer.
 - **Permissions:** `INTERNET` (puzzle stats only), and `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` for the reminder.
 - **Government app, financial features, health features, news app:** no to all.
