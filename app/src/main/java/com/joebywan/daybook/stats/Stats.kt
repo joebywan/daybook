@@ -14,8 +14,8 @@ import com.joebywan.daybook.ui.play.NextOption
  */
 object Stats {
 
-    /** The Apps Script web app's URL. Empty: sending is off and the app makes no network request at all. */
-    const val ENDPOINT = ""
+    /** The Apps Script web app's URL (deployed 2026-12-07; redeploy as a new version of the same deployment to keep it). Empty: sending is off and the app makes no network request at all. */
+    const val ENDPOINT = "https://script.google.com/macros/s/AKfycbwoOZHSqNFUcQLZDMyuvSb5MVpQtdItVdkP0GUxBmDAx_P1zqfeEPjMm__5PhF6Bp-8/exec"
 
     const val SCHEMA = 1
 
