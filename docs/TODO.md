@@ -114,8 +114,8 @@ Design and decisions: `docs/REWARDS.md`. Items 1 (streak, `core/Streak.kt`), 2 a
   reports, the "About stats" notice, the published claims). The receiver is deployed (2026-12-07, a script bound to the
   owner's "Daybook analytics" Sheet) and its URL is in `Stats.ENDPOINT`. Left, in order: the owner updates Play's
   Data safety form by hand before that release reaches Play (`docs/play/LISTING.md`); a note in the `fdroiddata` merge
-  request for that release (no Tracking anti-feature expected, with a link to the design); retire the live Worker and D1
-  database (their code is gone, #537) and the two Cloudflare repo secrets. Then: a Training practice is not reported (D4 left it out of v1). *M.*
+  request for that release (no Tracking anti-feature expected, with a link to the design) (the Cloudflare Worker, D1
+  database and repo secrets were deleted 2026-12-07). Then: a Training practice is not reported (D4 left it out of v1). *M.*
 
 - [ ] **Can Renovate's token update workflow files?** No Renovate PR among the last 60 touched `.github/`, and GitHub
   normally refuses workflow changes from a token without the `workflows` permission. If a GitHub Actions update fails on
