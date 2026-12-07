@@ -1,6 +1,6 @@
 # Analytics: design
 
-Status: **proposal, for the owner's agreement.** Nothing here is built. It replaces the earlier design (a "Send stats"
+Status: **agreed with the owner, 2026-12-07; being built.** It replaces the earlier design (a "Send stats"
 button handing a report to the browser, received by a Cloudflare Worker into D1): the owner decided on 2026-12-07 to
 give the app the `INTERNET` permission, keep "works totally offline" as the promise, and receive reports in a Google
 Sheet through an Apps Script web app. The Cloudflare receiver (`stats/`, `stats.yml`) is retired with it.
