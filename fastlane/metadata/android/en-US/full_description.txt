@@ -7,14 +7,17 @@ WHAT'S INSIDE
 • Nonogram picture grids
 • Futoshiki-style inequality grids, Shikaku rectangles, LITS, Tents and trees, Regions
 • Kings, a Star Battle-style crown placement; Sun & Moon, a Takuzu-style binary grid; Atoms, Hashi-style bonds
-• Number puzzles: Reckon arithmetic cages, Tally sums, Cipher letter sums (cryptarithms) and Target arithmetic
+• Number puzzles: Reckon arithmetic cages, Tally sums, Cipher letter sums (cryptarithms), Target arithmetic and Equation (find the hidden sum in a few guesses)
 • Dominoes: lay every tile so each coloured region keeps its rule
 • Mines: clear a minefield by its numbers alone, never a guess
 • Lamps: light every square, with no lamp shining on another
 • Pearls: draw one loop through every black and white pearl
 • Loop: draw one loop round the numbers, from dot to dot
+• Links: join every numbered pair with a path, using every square
+• Thermometers: fill each one from its bulb to match the row and column counts
+• Unblock: slide the cars aside to let the red one out
 • Who's Who: match everyone to their house, pet and job from the clues
-• Word puzzles: Lexicon (find the hidden word in a few guesses), Word Wheel, Codeword and a mini Crossword
+• Word puzzles: Lexicon (find the hidden word in a few guesses), Word Wheel, Hexwords, Dwindle, Codeword and a mini Crossword
 • Codebreaker: crack a hidden colour code from scored guesses
 • Mate: chess puzzles, mate in 2, 3 and 4
 • Quick ones too: Pipes, Mosaic flood-fill, Trail one-line paths, Sand colour sorting, Sets, and Arrows, where every bump costs one of three lives
@@ -32,10 +35,10 @@ THE WHOLE ARCHIVE, FROM DAY ONE
 Puzzles are made on your device from the date, so every past day is already there. Missed a week? Play it. Want more? Switch to Random boards at any difficulty.
 
 KEEP YOUR STREAK
-Track your daily streak, your times and your statistics, all stored privately on your phone.
+Track your daily streak, your times and your statistics, all kept on your phone.
 
 PRIVATE BY DESIGN
-No trackers, no third-party SDKs, no name, account or location. Daybook sends a few puzzle stats (which puzzles you play, how long they take, the hints you use) so the developer can see what to make better; see exactly what's sent, or turn it off, in Settings. Your progress stays on your device.
+No third-party SDKs, no name, account or location. Daybook sends a few puzzle stats (which puzzles you play, how long they take, the hints you use) so the developer can see what to make better; they carry a random install ID you can reset. See exactly what's sent, or turn it off, in Settings. Your saved games and streak stay on your device.
 
 PHONES AND TABLETS
 Turn your phone on its side or play on a tablet and the board sits beside the controls.
