@@ -165,7 +165,7 @@ class StatsRecorder internal constructor(
     fun event(name: String) = later { count(name) }
     fun sweepDays() = later { sweep() }
     fun crashes(reports: List<CrashReport>) = later { reports.forEach { crash(it) } }
-    fun send(info: () -> SendInfo, store: String) = later { sendNow(info(), store) }
+    fun send(info: suspend () -> SendInfo, store: String) = later { sendNow(info(), store) }
     fun setMode(mode: StatsMode) = later { mode(mode) }
     fun resetId() = later { reset() }
 
