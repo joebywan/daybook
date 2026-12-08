@@ -3,8 +3,10 @@ name: Renovate
 on:
   schedule:
     # Daily, 17:00 UTC = 03:00/04:00 in Sydney. Cheap, and it is what merges a PR once its build
-    # is green. New PRs are still only created inside renovate.json's `schedule` (before 9am on
-    # Monday, Sydney), which this daily 03:00/04:00 slot falls inside on Mondays.
+    # is green. New PRs are still only created inside renovate.json's `schedule` (every weekend,
+    # Sydney). GitHub starts scheduled runs hours late and sometimes drops one, so the window is
+    # two whole days: the Friday and Saturday 17:00 UTC slots both land in it with hours to spare.
+    # It was "before 9am on Monday", which runs 6 hours late missed every week from 2026-10-26.
     - cron: '0 17 * * *'
   workflow_dispatch:
 
