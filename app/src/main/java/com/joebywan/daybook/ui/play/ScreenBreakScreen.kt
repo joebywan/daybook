@@ -115,6 +115,10 @@ private fun Finished(onClose: () -> Unit) {
         ScreenBreak.DONE, style = MaterialTheme.typography.headlineSmall, color = scheme.onBackground,
         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
     )
+    Text(
+        ScreenBreak.WATER, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+    )
     Button(onClick = onClose, Modifier.fillMaxWidth()) { Text("Done") }
     Column(Modifier.fillMaxWidth().card(scheme.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(ScreenBreak.WINGBEAT_PITCH, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)

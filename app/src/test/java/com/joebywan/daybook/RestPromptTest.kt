@@ -1,9 +1,10 @@
 package com.joebywan.daybook
 
 import com.joebywan.daybook.core.ScreenBreak
-import com.joebywan.daybook.ui.play.REST_TEXT
 import com.joebywan.daybook.ui.play.REST_TITLE
 import com.joebywan.daybook.ui.play.RestClock
+import com.joebywan.daybook.ui.play.playedFor
+import com.joebywan.daybook.ui.play.restText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -68,6 +69,26 @@ class RestPromptTest {
     }
 
     @Test
+    fun thePromptSaysHowLongTheSpellHasBeenToTheNearestHalfHour() {
+        assertEquals("half an hour", playedFor(0))
+        assertEquals("half an hour", playedFor(30))
+        assertEquals("half an hour", playedFor(44))
+        assertEquals("an hour", playedFor(45))
+        assertEquals("an hour", playedFor(74))
+        assertEquals("an hour and a half", playedFor(75))
+        assertEquals("2 hours", playedFor(120))
+        assertEquals("2 hours and a half", playedFor(150))
+        // The spell runs on through an ask, which only restarts the count to the next one.
+        val c = RestClock()
+        c.play(0, 31)
+        c.ask(31 * minute)
+        c.play(31, 62)
+        assertEquals(62, c.minutes(62 * minute))
+        assertTrue(restText(62).startsWith("You've been playing for about an hour."))
+        assertTrue(restText(30).contains("have a drink of water"))
+    }
+
+    @Test
     fun aFirstSolveWithNothingSeenIsNotDue() {
         assertFalse(RestClock().due(1_000_000L))
     }
@@ -98,25 +119,29 @@ class RestPromptTest {
         assertNull(ScreenBreak.at(ScreenBreak.startOf(ScreenBreak.STEPS.size)))
     }
 
-    /** Wingbeat's guardrails for the same break (`test/guardrails.test.js` there), applied to every word shown here. */
+    /**
+     * Wingbeat's guardrails for the same break (`test/guardrails.test.js` there), applied to every word shown here. Saying
+     * how long the player has played is allowed (the owner: looking out for the player); judging it is not.
+     */
     @Test
-    fun noHealthClaimsNoHurryAndNeverAWordAboutScreenTime() {
+    fun noHealthClaimsNoHurryAndNoJudgingScreenTime() {
         val claims = Regex(
             "\\b(prevent\\w*|cure[sd]?|fix(es|ed)? (your )?posture|eye strain|strain|protect\\w*|" +
                 "improve\\w* (your )?(eyes|eyesight|vision|posture)|healthy|health)\\b",
             RegexOption.IGNORE_CASE,
         )
         val shaming = Regex(
-            "\\b(too (long|much)|addict\\w*|screen time|glued|hooked|doomscroll\\w*|you'?ve been (on|playing)|" +
+            "\\b(too (long|much)|addict\\w*|screen time|glued|hooked|doomscroll\\w*|you'?ve been on|" +
                 "should(n'?t)?|must)\\b",
             RegexOption.IGNORE_CASE,
         )
         val hurry = Regex("\\b(hurry|quick(ly)?|now!|don'?t miss|last chance)\\b", RegexOption.IGNORE_CASE)
-        val text = listOf(REST_TITLE, REST_TEXT, ScreenBreak.SAFETY, ScreenBreak.ROOM, ScreenBreak.DONE, ScreenBreak.WINGBEAT_PITCH) +
+        val text = listOf(REST_TITLE, ScreenBreak.SAFETY, ScreenBreak.ROOM, ScreenBreak.DONE, ScreenBreak.WATER, ScreenBreak.WINGBEAT_PITCH) +
+            listOf(0, 30, 61, 95, 200).map(::restText) +
             ScreenBreak.STEPS.flatMap { listOf(it.name, it.line) + it.how }
         for (t in text) for (bad in listOf(claims, shaming, hurry)) assertFalse(t, bad.containsMatchIn(t))
         for (bad in listOf("Prevents eye strain", "Fixes posture")) assertTrue(claims.containsMatchIn(bad))
-        for (bad in listOf("You've been playing for an hour", "Too much screen today")) assertTrue(shaming.containsMatchIn(bad))
+        for (bad in listOf("You've been on your phone too long", "Too much screen today")) assertTrue(shaming.containsMatchIn(bad))
     }
 
     @Test

@@ -2,8 +2,8 @@ package com.joebywan.daybook.core
 
 /**
  * The screen break, about two minutes: Wingbeat's (the developer's habits app, `src/break/routines.js` there), with its
- * steps, timings and words, so the two never teach it differently. Plain words, no health claims, no hurry, and never a
- * word about how long the player has been on a screen (`ScreenBreakTest`, Wingbeat's guardrails).
+ * steps, timings and words, so the two never teach it differently; Daybook adds only [WATER] at the finish. Plain words,
+ * no health claims and no hurry (`RestPromptTest`, Wingbeat's guardrails).
  */
 object ScreenBreak {
     /** [line] is the short cue under the step's name; [how] the plain-words guidance under the timer. */
@@ -65,6 +65,8 @@ object ScreenBreak {
     const val SAFETY = "Move gently and stop if anything hurts."
     const val ROOM = "You'll stand and reach up, so check there's room around you."
     const val DONE = "Break done. Back to it, nice and loose."
+    /** Daybook's own, after Wingbeat's steps (the owner, 2026-12-08). */
+    const val WATER = "And if you haven't lately, have a drink of water."
 
     /** Where Wingbeat lives: the page the finish offers, for a player who found the break useful. */
     const val WINGBEAT_URL = "https://knowhowit.com.au/wingbeat/"

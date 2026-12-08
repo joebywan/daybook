@@ -1360,10 +1360,13 @@ After about half an hour of play, a solve offers a short break (the owner, 2026-
   the background on both builds), and on every solve; 5 minutes unseen is a break and starts the count again. A solve
   30 minutes into a spell (or 30 after the last ask) asks once, 2.5 s after the solve so the finished frame comes first.
   In memory only: a process the system ended had been away anyway.
+- **The prompt says how long, plainly** ("about half an hour", to the nearest half hour; the owner: "30mins isn't shame,
+  it's looking out for the player"), suggests a stretch and a drink of water, and offers Take a break, Not now (asked
+  again in half an hour) and Don't ask again (the setting off).
 - **The break is Wingbeat's**, the owner's habits app (`joebywan/wingbeat`, `src/break/routines.js`): its six steps,
   timings and words, copied, since Wingbeat is a JS page Daybook cannot import, and a rewrite to share 60 lines was not
-  worth it. Change one, change the other. Its rules hold here (`RestPromptTest`): no health claims, no hurry, never a
-  word about how long the player has been on a screen. It opens over the screen it came from (a full-screen `Dialog`),
+  worth it. Change one, change the other. Its rules hold here (`RestPromptTest`): no health claims, no hurry, no judging
+  screen time. Daybook adds a drink of water at its finish. It opens over the screen it came from (a full-screen `Dialog`),
   keeps the screen on, and ends with "If you found this useful" and a link to Wingbeat's page.
 
 ## Analytics (puzzle stats)

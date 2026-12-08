@@ -364,13 +364,14 @@ private fun DaybookScreens(
         }
     }
     var restDue by remember { mutableStateOf(false) }
-    var restOpen by rememberSaveable { mutableStateOf(false) }
+    // The spell's minutes when the prompt opens (null: closed); saved, so a rotation keeps it open with its words.
+    var restOpen by rememberSaveable { mutableStateOf<Int?>(null) }
     var breakOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(restDue) {
         if (!restDue) return@LaunchedEffect
         delay(RestClock.DELAY_MS)
         restDue = false
-        restOpen = true
+        restOpen = RestClock.shared.minutes(currentTimeMillis())
     }
     // Armed while the switch is on (the web wakes its audio on the first taps); a no-op when off.
     val player = rememberTonePlayer(playSound)
@@ -526,7 +527,14 @@ private fun DaybookScreens(
         )
     }
 
-    if (restOpen) RestDialog(onBreak = { restOpen = false; breakOpen = true }, onDismiss = { restOpen = false })
+    restOpen?.let { minutes ->
+        RestDialog(
+            minutes,
+            onBreak = { restOpen = null; breakOpen = true },
+            onDismiss = { restOpen = null },
+            onNever = { restOpen = null; setRestPrompt(false) },
+        )
+    }
     if (breakOpen) ScreenBreakScreen(onClose = { breakOpen = false })
 
     val keptLists = rememberSaveableStateHolder()
