@@ -1350,6 +1350,22 @@ Settings. Android: `platform/AndroidReminder.kt` (in `web/build.gradle.kts`'s `a
   daily is solved today, the reminder is off, or it is before 5 am. The text (`reminderText`) greets for the time of day,
   says how much of the day is left and invites; no streaks, no loss framing, no follow-ups (`ReminderTest` guards the words).
 
+## Break reminder and the screen break
+
+After about half an hour of play, a solve offers a short break (the owner, 2026-12-08). `ui/play/RestPrompt.kt`
+(`RestClock`, the dialog), `ui/play/ScreenBreakScreen.kt`, `core/ScreenBreak.kt`, the `rest_prompt` launch preference
+(on by default) and Settings' switch and "Take a screen break" row. `RestPromptTest`.
+
+- **Use is seen, not stored.** `DaybookApp` tells `RestClock.shared` the time every 15 s while its frames run (they stop in
+  the background on both builds), and on every solve; 5 minutes unseen is a break and starts the count again. A solve
+  30 minutes into a spell (or 30 after the last ask) asks once, 2.5 s after the solve so the finished frame comes first.
+  In memory only: a process the system ended had been away anyway.
+- **The break is Wingbeat's**, the owner's habits app (`joebywan/wingbeat`, `src/break/routines.js`): its six steps,
+  timings and words, copied, since Wingbeat is a JS page Daybook cannot import, and a rewrite to share 60 lines was not
+  worth it. Change one, change the other. Its rules hold here (`RestPromptTest`): no health claims, no hurry, never a
+  word about how long the player has been on a screen. It opens over the screen it came from (a full-screen `Dialog`),
+  keeps the screen on, and ends with "If you found this useful" and a link to Wingbeat's page.
+
 ## Analytics (puzzle stats)
 
 A small report of finished boards, the day's UI counts, device settings and crash traces, POSTed as `text/plain` JSON

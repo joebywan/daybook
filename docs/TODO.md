@@ -1,5 +1,13 @@
 # Daybook TODO
 
+## Break reminder and screen break
+
+- [ ] **Not seen rendered.** Built and compiled for both targets on a Mac whose Gradle verification refused the local
+  aapt2 and Node downloads, so neither the emulator nor `tools/render/render.py` ran: check the prompt, the break's six
+  steps and its finish at 375x537 and a tall screen, light and dark, Chromium and WebKit, and that the screen stays on. *S.*
+- [ ] **That the heartbeat stops in the background** (Compose's frame clock pausing on `ON_STOP`, the browser's rAF in a
+  hidden tab) was reasoned, not measured. If it does not, time away counts as play. *S.*
+- [ ] **The break's timer adds 100 ms a tick**, so it runs a little long; wall-clock time would be exact. *S.*
 
 ## Arcade: what is left
 

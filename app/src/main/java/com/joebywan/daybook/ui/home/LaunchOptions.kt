@@ -192,6 +192,11 @@ class LaunchPreferences(private val store: KeyValueStore) {
 
     suspend fun setWhosWhoAutoSolve(on: Boolean) = setFlag(KEY_WHOSWHO_AUTO, on)
 
+    /** Whether a solve after half an hour's play offers a screen break (`ui/play/RestPrompt.kt`). On unless turned off. */
+    val restPrompt: Flow<Boolean> = flag(KEY_REST_PROMPT)
+
+    suspend fun setRestPrompt(on: Boolean) = setFlag(KEY_REST_PROMPT, on)
+
     /** An on/off switch, stored as "on" or "off"; anything but "off" (nothing stored included) is on. */
     private fun flag(key: String): Flow<Boolean> = store.string(key).map { it != "off" }
 
@@ -298,6 +303,7 @@ class LaunchPreferences(private val store: KeyValueStore) {
         const val KEY_SOUND = "play_sound"
         const val KEY_TEST_PUZZLES = "test_puzzles"
         const val KEY_WHOSWHO_AUTO = "whoswho_auto_solve"
+        const val KEY_REST_PROMPT = "rest_prompt"
         const val KEY_DIFFICULTY = "difficulty"
         const val KEY_SHOW_TIMER = "show_timer"
         // The web page reads it before the app loads, as `daybook_launch.appearance` (index.html).

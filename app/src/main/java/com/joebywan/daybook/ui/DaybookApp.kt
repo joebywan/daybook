@@ -89,6 +89,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.datetime.LocalDate
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
@@ -103,6 +105,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import com.joebywan.daybook.platform.STATS_PLATFORM
 import com.joebywan.daybook.platform.currentHour
 import com.joebywan.daybook.platform.currentTimeMillis
+import com.joebywan.daybook.ui.play.RestClock
+import com.joebywan.daybook.ui.play.RestDialog
+import com.joebywan.daybook.ui.play.ScreenBreakScreen
 import com.joebywan.daybook.platform.postStats
 import com.joebywan.daybook.platform.secureRandomBytes
 import com.joebywan.daybook.platform.statsAppVersion
@@ -348,6 +353,25 @@ private fun DaybookScreens(
     val (testPuzzles, setTestPuzzles) = rememberPref(launchPrefs.showTestPuzzles, false, launchPrefs::setShowTestPuzzles)
     val (whosWhoAuto, setWhosWhoAuto) = rememberPref(launchPrefs.whosWhoAutoSolve, true, launchPrefs::setWhosWhoAutoSolve)
     WhosWhoGraphLogic.autoSolve = whosWhoAuto
+    // The rest prompt (ui/play/RestPrompt.kt): the clock sees the app in use while its frames run, which stop in the
+    // background on both builds, so time away reads as a gap. A solve past half an hour offers a screen break.
+    val (restPrompt, setRestPrompt) = rememberPref(launchPrefs.restPrompt, true, launchPrefs::setRestPrompt)
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos { }
+            RestClock.shared.seen(currentTimeMillis())
+            delay(RestClock.HEARTBEAT_MS)
+        }
+    }
+    var restDue by remember { mutableStateOf(false) }
+    var restOpen by rememberSaveable { mutableStateOf(false) }
+    var breakOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(restDue) {
+        if (!restDue) return@LaunchedEffect
+        delay(RestClock.DELAY_MS)
+        restDue = false
+        restOpen = true
+    }
     // Armed while the switch is on (the web wakes its audio on the first taps); a no-op when off.
     val player = rememberTonePlayer(playSound)
     val tones = remember(player) { Tones.oneDaDing(player) }
@@ -501,6 +525,9 @@ private fun DaybookScreens(
             onDismiss = { noticeOpen = false; markRead() },
         )
     }
+
+    if (restOpen) RestDialog(onBreak = { restOpen = false; breakOpen = true }, onDismiss = { restOpen = false })
+    if (breakOpen) ScreenBreakScreen(onClose = { breakOpen = false })
 
     val keptLists = rememberSaveableStateHolder()
     CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalHaptics provides haptics, LocalTones provides tones, LocalStats provides recorder) {
@@ -668,6 +695,9 @@ private fun DaybookScreens(
             onTestPuzzles = setTestPuzzles,
             whosWhoAutoSolve = whosWhoAuto,
             onWhosWhoAutoSolve = setWhosWhoAuto,
+            restPrompt = restPrompt,
+            onRestPrompt = setRestPrompt,
+            onScreenBreak = { RestClock.shared.ask(currentTimeMillis()); breakOpen = true },
         )
 
         is Route.Levels -> LevelsScreen(
@@ -808,6 +838,11 @@ private fun DaybookScreens(
                         }
                     },
                     onSolved = { seconds, hints ->
+                        // Asked once the solve is in; the clock restarts its count whether or not the prompt is shown.
+                        if (restPrompt && RestClock.shared.due(currentTimeMillis())) {
+                            RestClock.shared.ask(currentTimeMillis())
+                            restDue = true
+                        }
                         // The slot moves on, so leaving and tapping the tile again is a new board.
                         if (current.day == null && level == null) scope.launch { store.newRandomNonce(puzzle.id, difficulty) }
                         // Only a solve that marks a tile: today's daily or a level board, never a random or archive one.

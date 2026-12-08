@@ -1,2 +1,2 @@
-- Puzzle stats: Daybook can send a few numbers about the puzzles you play (which ones, how long, the hints you used) so I can see what to make better. No name, account or location. Settings shows exactly what's sent and turns it off; if you installed before this, you're asked first.
+- Break reminder: after about half an hour of puzzles, finishing one offers a short break. Take a two-minute screen break, six gentle steps on a timer (look far away, blink, roll your shoulders, stretch), or carry on. Turn it off in Settings, or take a break from there any time.
 - Every puzzle still works offline.
