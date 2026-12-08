@@ -94,6 +94,10 @@ fun SettingsScreen(
     onTestPuzzles: (Boolean) -> Unit = {},
     whosWhoAutoSolve: Boolean = true,
     onWhosWhoAutoSolve: (Boolean) -> Unit = {},
+    restPrompt: Boolean = true,
+    onRestPrompt: (Boolean) -> Unit = {},
+    /** Opens the screen break (`ui/play/ScreenBreakScreen.kt`) over Settings. */
+    onScreenBreak: () -> Unit = {},
 ) {
     val rateLink = rememberRateLink()
 
@@ -120,6 +124,16 @@ fun SettingsScreen(
                 )
             }
             if (OFFERS_REMINDER) item { ReminderSetting() }
+            item {
+                SettingSwitch(
+                    title = "Break reminder",
+                    detail = "After about half an hour of play, finishing a puzzle offers a short screen break. " +
+                        "One a half hour at most, and a few minutes away starts the count again.",
+                    checked = restPrompt,
+                    onChecked = onRestPrompt,
+                )
+            }
+            item { ScreenBreakRow(onScreenBreak) }
             item { AppearanceChoice(appearance, onAppearance) }
             item { LookSetting(look, onLook) }
             item { AccessibilityHeading() }
@@ -409,6 +423,20 @@ private fun HelpRows() {
 }
 
 /** Training's way in beside the rules sheet's and the Techniques page's: the whole row opens its list of puzzles. */
+@Composable
+private fun ScreenBreakRow(onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .card(scheme.surface)
+            .clickable(onClick = onOpen)
+            .padding(14.dp),
+    ) {
+        CardText("Take a screen break", "Two minutes, six gentle steps: rest your eyes, roll your shoulders, stretch.")
+    }
+}
+
 @Composable
 private fun TrainingRow(onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
