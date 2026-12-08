@@ -404,8 +404,8 @@ inside for a signature block rather than trusting the filename.
 ## Dependency updates
 
 Renovate runs daily from `.github/workflows/renovate.yml`, self-hosted so it needs no GitHub App
-installed. It only *opens* PRs inside `renovate.json`'s `schedule` (before 9am on Monday, Sydney),
-so the other six runs a week just merge what is ready. A release must be 7 days old before it is
+installed. It only *opens* PRs inside `renovate.json`'s `schedule` (every weekend, Sydney),
+so the other five runs a week just merge what is ready. A release must be 7 days old before it is
 taken, and every update merges itself, major ones included, once CI is green. A merge ships to Play,
 so CI and the release's save check are the only gate. A failed build stays open on the Dependency
 Dashboard for someone to look at.
