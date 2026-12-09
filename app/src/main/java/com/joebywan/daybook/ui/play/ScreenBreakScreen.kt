@@ -63,7 +63,8 @@ import kotlinx.coroutines.delay
  * touches a game or a statistic.
  *
  * The clock runs on frames, so Mira moves smoothly and the break waits while the app is out of sight (frames stop
- * there), as Wingbeat's does; a frame more than [MAX_STEP_MS] after the last counts as that much. Only a tenth of a
+ * there), as Wingbeat's does; a frame more than [MAX_STEP_MS] after the last counts as that much (a second: room for
+ * a slow device's frames, while a return from away adds at most a second). Only a tenth of a
  * second recomposes the screen; Mira reads the clock while drawing. Under reduced motion she holds each step's pose
  * still and does not blink.
  */
@@ -231,4 +232,4 @@ private fun Quiet(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private const val TICK_MS = 100L
-private const val MAX_STEP_MS = 100L
+private const val MAX_STEP_MS = 1000L
