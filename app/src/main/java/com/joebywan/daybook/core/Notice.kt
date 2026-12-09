@@ -9,25 +9,26 @@ package com.joebywan.daybook.core
 object Notice {
 
     /**
-     * What changed when the app began sending puzzle stats (`docs/stats-reporting.md`, "Draft notice"). It replaced
-     * "Thinking about stats", which promised a tap-to-send button and no internet access. A player who is asked
-     * (`StatsMode.ASK`) meets Home's card after it, so the words fit both.
+     * The break reminder (`ui/play/RestPrompt.kt`, 1.55): what it does and where to turn it off. An announcement, not a
+     * request for thoughts, so it has no feedback button or address ([Message.feedback]). It replaced "About stats".
      */
     val current: Message? = Message(
-        id = "2026-12-about-stats",
-        title = "About stats",
+        id = "2026-12-break-reminder",
+        title = "A nudge to take a break",
         body = """
-            Daybook now sends a few numbers about the puzzles you play: which ones, how long they took, whether you finished, and how many hints you used. It's so I can see which puzzles people enjoy and which daily boards are too hard.
+            After about half an hour of puzzles, Daybook will now suggest a short break when you finish one: look up, stretch, and have a drink of water.
 
-            There's no name, account or location in it, and nothing you type. You can see exactly what's sent, or turn it off, in Settings. The game still works completely offline.
+            If you'd like, it can walk you through a two-minute screen break: look far away, a few slow blinks, shoulder rolls, a stretch. Or tap Not now and carry on. It asks at most once every half hour, and a few minutes away from the app starts the count again.
 
-            Thanks to everyone who wrote in about the idea. If you have thoughts, I'd still like to hear them.
+            Don't want it? Tap Don't ask again, or turn off Break reminder in Settings. You can also take a screen break from Settings any time.
         """.trimIndent(),
+        feedback = false,
     )
 
     const val FEEDBACK_EMAIL = "daybookfeedback@knowhowit.com.au"
 
-    data class Message(val id: String, val title: String, val body: String)
+    /** [feedback]: offer Send feedback and show the address; false for a notice that only tells. */
+    data class Message(val id: String, val title: String, val body: String, val feedback: Boolean = true)
 
     /** A mailto link with the notice's title as the subject, so replies sort themselves. */
     fun feedbackLink(message: Message): String = "mailto:$FEEDBACK_EMAIL?subject=" + percentEncode("Daybook: ${message.title}")

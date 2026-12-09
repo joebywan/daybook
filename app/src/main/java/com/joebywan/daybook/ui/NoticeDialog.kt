@@ -44,7 +44,8 @@ import com.joebywan.daybook.core.Notice
 /**
  * The developer's notice (`core/Notice.kt`), over whatever screen is showing. Got it, back or a tap outside dismisses
  * it. Send feedback opens the player's mail app and leaves the notice up: they come back to it from the email, and
- * with no mail app (the tap does nothing) the address is still there to copy. Settings > Help reopens it.
+ * with no mail app (the tap does nothing) the address is still there to copy. A notice that only tells
+ * ([Notice.Message.feedback] false) has neither. Settings > Help reopens it.
  */
 @Composable
 fun NoticeDialog(message: Notice.Message, onFeedback: () -> Unit, onDismiss: () -> Unit) {
@@ -60,7 +61,7 @@ fun NoticeDialog(message: Notice.Message, onFeedback: () -> Unit, onDismiss: () 
                 Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(message.body, style = MaterialTheme.typography.bodyMedium)
                     // Shown as well as linked: with no mail app the button does nothing, and the address can be copied here.
-                    SelectionContainer {
+                    if (message.feedback) SelectionContainer {
                         Text(Notice.FEEDBACK_EMAIL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -71,7 +72,7 @@ fun NoticeDialog(message: Notice.Message, onFeedback: () -> Unit, onDismiss: () 
             }
         },
         confirmButton = { Button(onClick = onDismiss) { Text("Got it") } },
-        dismissButton = { TextButton(onClick = onFeedback) { Text("Send feedback") } },
+        dismissButton = if (message.feedback) ({ TextButton(onClick = onFeedback) { Text("Send feedback") } }) else null,
     )
 }
 
