@@ -1,5 +1,21 @@
 package com.joebywan.daybook.ui.play
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.graphics.graphicsLayer
+import com.joebywan.daybook.ui.LocalReducedMotion
+import kotlin.random.Random
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,44 +57,128 @@ import kotlinx.coroutines.delay
 /**
  * The screen break (`core/ScreenBreak.kt`, Wingbeat's), over whatever screen it was opened from, so closing it puts the
  * player back exactly where they were: the finished board it was offered on, or Settings. It starts at once (the
- * prompt was the ask), runs each step on the clock with its guidance, and keeps the screen on, since nobody touches
- * the phone while looking out a window. Pause and Skip; back or Close leaves at any point. The finish says where the
- * break comes from. Its time is `rememberSaveable`, so a rotation carries on; it never touches a game or a statistic.
+ * prompt was the ask), runs each step on the clock with its guidance while Mira (`Mira.kt`) acts it out, and keeps the
+ * screen on, since nobody touches the phone while looking out a window. Pause and Skip; back or Close leaves at any
+ * point. The finish says where the break comes from. Its time is `rememberSaveable`, so a rotation carries on; it never
+ * touches a game or a statistic.
+ *
+ * The clock runs on frames, so Mira moves smoothly and the break waits while the app is out of sight (frames stop
+ * there), as Wingbeat's does; a frame more than [MAX_STEP_MS] after the last counts as that much. Only a tenth of a
+ * second recomposes the screen; Mira reads the clock while drawing. Under reduced motion she holds each step's pose
+ * still and does not blink.
  */
 @Composable
 fun ScreenBreakScreen(onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         PlatformBackHandler(enabled = true, onBack = onClose)
-        var elapsed by rememberSaveable { mutableLongStateOf(0L) }
+        val still = LocalReducedMotion.current
+        val clock = rememberSaveable { mutableLongStateOf(0L) }
         var paused by rememberSaveable { mutableStateOf(false) }
-        val now = ScreenBreak.at(elapsed)
+        val tenth by remember { derivedStateOf { clock.longValue / TICK_MS } }
+        val now = ScreenBreak.at(tenth * TICK_MS)
         LaunchedEffect(paused, now == null) {
             if (paused || now == null) return@LaunchedEffect
+            var last = withFrameMillis { it }
             while (true) {
-                delay(TICK_MS)
-                elapsed += TICK_MS
+                val t = withFrameMillis { it }
+                clock.longValue += (t - last).coerceIn(0L, MAX_STEP_MS)
+                last = t
             }
         }
+        val blink = rememberBlink(!still)
+        val skip = { index: Int -> clock.longValue = ScreenBreak.startOf(index + 1) }
         TitledScreen("Screen break", "About two minutes", onClose) {
-            Column(
-                Modifier.fillMaxWidth().widthIn(max = 520.dp).keepScreenOn().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                if (now == null) Finished(onClose) else {
-                    val (index, left) = now
-                    Step(index, left, paused)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { paused = !paused }, Modifier.weight(1f)) { Text(if (paused) "Carry on" else "Pause") }
-                        OutlinedButton(onClick = { elapsed = ScreenBreak.startOf(index + 1) }, Modifier.weight(1f)) {
-                            Text(if (index == ScreenBreak.STEPS.lastIndex) "Finish" else "Skip")
+            BoxWithConstraints(Modifier.fillMaxSize().keepScreenOn(), contentAlignment = Alignment.TopCenter) {
+                // Wide and short (a phone on its side, a tablet), she stands beside the steps; otherwise above them.
+                val wide = maxWidth >= 560.dp && maxWidth > maxHeight
+                val tall = if (wide) (maxHeight - 24.dp).coerceIn(140.dp, 320.dp) else (maxHeight * 0.3f).coerceIn(110.dp, 230.dp)
+                val coach = @Composable { m: Modifier ->
+                    val mood = if (now == null) MiraRig.Mood.DONE else MiraRig.Mood.GUIDE
+                    val pop = rememberPop(mood, still)
+                    Mira(
+                        mood,
+                        phase = {
+                            val at = ScreenBreak.at(clock.longValue)
+                            when {
+                                at == null -> MiraRig.still(MiraRig.Mood.DONE)
+                                still -> MiraRig.still(MiraRig.Mood.GUIDE, ScreenBreak.STEPS[at.first].pose)
+                                else -> MiraRig.at(ScreenBreak.STEPS[at.first], ScreenBreak.STEPS[at.first].seconds * 1000L - at.second)
+                            }
+                        },
+                        blink = { blink.floatValue },
+                        modifier = m.height(tall).aspectRatio(100f / 120f).graphicsLayer {
+                            scaleX = pop.value
+                            scaleY = pop.value
+                        },
+                    )
+                }
+                val steps = @Composable { m: Modifier ->
+                    Column(
+                        m.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        if (!wide) coach(Modifier.align(Alignment.CenterHorizontally))
+                        if (now == null) Finished(onClose) else {
+                            val (index, left) = now
+                            Step(index, left, paused)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick = { paused = !paused }, Modifier.weight(1f)) { Text(if (paused) "Carry on" else "Pause") }
+                                OutlinedButton(onClick = { skip(index) }, Modifier.weight(1f)) {
+                                    Text(if (index == ScreenBreak.STEPS.lastIndex) "Finish" else "Skip")
+                                }
+                            }
+                            Quiet(if (index == 0) "${ScreenBreak.ROOM} ${ScreenBreak.SAFETY}" else ScreenBreak.SAFETY)
                         }
                     }
-                    Quiet(if (index == 0) "${ScreenBreak.ROOM} ${ScreenBreak.SAFETY}" else ScreenBreak.SAFETY)
                 }
+                if (wide) Row(Modifier.widthIn(max = 900.dp).fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    coach(Modifier.padding(start = 12.dp, top = 8.dp))
+                    steps(Modifier.weight(1f))
+                } else steps(Modifier.widthIn(max = 520.dp).fillMaxWidth())
             }
         }
     }
+}
+
+/**
+ * Wingbeat's blink (`blink()` in its `src/cast/kit.js`): every 2 to 6 seconds the eyes close to a tenth and open again
+ * over 180 ms, now and then twice. The height of the eyes, 1 open; always 1 when [on] is false.
+ */
+@Composable
+private fun rememberBlink(on: Boolean): MutableFloatState {
+    val eyes = remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(on) {
+        eyes.floatValue = 1f
+        if (!on) return@LaunchedEffect
+        val shut = Animatable(1f)
+        suspend fun once() {
+            shut.animateTo(1f, keyframes {
+                durationMillis = 180
+                0.1f at 72 using FastOutSlowInEasing
+                0.1f at 99
+            }) { eyes.floatValue = value }
+        }
+        while (true) {
+            delay(2000L + Random.nextLong(4000L))
+            once()
+            if (Random.nextFloat() < 0.15f) once()
+        }
+    }
+    return eyes
+}
+
+/** Wingbeat's small pop when the coach's mood changes: from 94% to full size over 160 ms. Never on the first mood. */
+@Composable
+private fun rememberPop(mood: MiraRig.Mood, still: Boolean): Animatable<Float, *> {
+    val pop = remember { Animatable(1f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(mood) {
+        if (first) { first = false; return@LaunchedEffect }
+        if (still) return@LaunchedEffect
+        pop.snapTo(0.94f)
+        pop.animateTo(1f, tween(160, easing = LinearOutSlowInEasing))
+    }
+    return pop
 }
 
 @Composable
@@ -131,3 +231,4 @@ private fun Quiet(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private const val TICK_MS = 100L
+private const val MAX_STEP_MS = 100L

@@ -7,7 +7,6 @@
   steps and its finish at 375x537 and a tall screen, light and dark, Chromium and WebKit, and that the screen stays on. *S.*
 - [ ] **That the heartbeat stops in the background** (Compose's frame clock pausing on `ON_STOP`, the browser's rAF in a
   hidden tab) was reasoned, not measured. If it does not, time away counts as play. *S.*
-- [ ] **The break's timer adds 100 ms a tick**, so it runs a little long; wall-clock time would be exact. *S.*
 
 ## Arcade: what is left
 

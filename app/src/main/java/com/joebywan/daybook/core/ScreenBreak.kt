@@ -2,16 +2,19 @@ package com.joebywan.daybook.core
 
 /**
  * The screen break, about two minutes: Wingbeat's (the developer's habits app, `src/break/routines.js` there), with its
- * steps, timings and words, so the two never teach it differently; Daybook adds only [WATER] at the finish. Plain words,
+ * steps, timings, words and Mira's poses, so the two never teach it differently; Daybook adds only [WATER] at the finish. Plain words,
  * no health claims and no hurry (`RestPromptTest`, Wingbeat's guardrails).
  */
 object ScreenBreak {
-    /** [line] is the short cue under the step's name; [how] the plain-words guidance under the timer. */
-    data class Step(val name: String, val seconds: Int, val line: String, val how: List<String>)
+    /**
+     * [line] is the short cue under the step's name; [how] the plain-words guidance under the timer. Mira acts out
+     * [pose] (`ui/play/Mira.kt`, Wingbeat's `src/cast/mira.js`) [loops] times over the step.
+     */
+    data class Step(val name: String, val seconds: Int, val pose: String, val loops: Int, val line: String, val how: List<String>)
 
     val STEPS = listOf(
         Step(
-            "Look far away", 20, "Find something at least 6 metres away and let your eyes rest on it.",
+            "Look far away", 20, "look-far", 2, "Find something at least 6 metres away and let your eyes rest on it.",
             listOf(
                 "Pick something across the room or out a window, at least 6 metres away.",
                 "Let your eyes soften on it. No need to stare.",
@@ -19,7 +22,7 @@ object ScreenBreak {
             ),
         ),
         Step(
-            "Slow blinks", 15, "A few slow blinks. Close, hold a moment, open.",
+            "Slow blinks", 15, "blink", 3, "A few slow blinks. Close, hold a moment, open.",
             listOf(
                 "Close your eyes gently, like the start of a nap.",
                 "Hold them closed for a slow count of two, then open.",
@@ -27,7 +30,7 @@ object ScreenBreak {
             ),
         ),
         Step(
-            "Shoulder rolls", 20, "Roll your shoulders up, back and down. Slow circles.",
+            "Shoulder rolls", 20, "shoulder-roll", 4, "Roll your shoulders up, back and down. Slow circles.",
             listOf(
                 "Lift both shoulders up towards your ears.",
                 "Roll them back, then let them drop down.",
@@ -35,7 +38,7 @@ object ScreenBreak {
             ),
         ),
         Step(
-            "Neck tilts", 20, "Tilt your head gently towards one shoulder, then the other.",
+            "Neck tilts", 20, "neck-tilt", 2, "Tilt your head gently towards one shoulder, then the other.",
             listOf(
                 "Ear towards your shoulder, keep the shoulders down, only as far as is comfortable.",
                 "Pause there for a breath, then come back to the middle.",
@@ -43,7 +46,7 @@ object ScreenBreak {
             ),
         ),
         Step(
-            "Stand and stretch", 25, "Stand up if you can, and reach up high.",
+            "Stand and stretch", 25, "reach-up", 3, "Stand up if you can, and reach up high. Big lemur stretch.",
             listOf(
                 "Stand up with your feet about hip width apart.",
                 "Reach both arms up high, as if picking an apple from a tree.",
@@ -51,7 +54,7 @@ object ScreenBreak {
             ),
         ),
         Step(
-            "Sit tall", 20, "Sit back down tall. Feet flat, shoulders easy, head balanced.",
+            "Sit tall", 20, "sit-tall", 2, "Sit back down tall. Feet flat, shoulders easy, head balanced.",
             listOf(
                 "Sit back with your feet flat on the floor.",
                 "Let your back grow long, as if a string lifts the top of your head.",
