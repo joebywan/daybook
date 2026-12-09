@@ -1,2 +1,2 @@
-- Break reminder: after about half an hour of puzzles, finishing one suggests a stretch and a drink of water, and offers a two-minute screen break: six gentle steps on a timer (look far away, blink, roll your shoulders, stretch). Take it, carry on, or say don't ask again. Settings turns it back on, or starts a break any time.
+- Break reminder: after about half an hour of puzzles, finishing one suggests a stretch and a drink of water, and offers a two-minute screen break: six gentle steps on a timer (look far away, blink, roll your shoulders, stretch), with Mira the lemur showing each one. Take it, carry on, or say don't ask again. Settings turns it back on, or starts a break any time.
 - Every puzzle still works offline.

@@ -1368,6 +1368,11 @@ After about half an hour of play, a solve offers a short break (the owner, 2026-
   worth it. Change one, change the other. Its rules hold here (`RestPromptTest`): no health claims, no hurry, no judging
   screen time. Daybook adds a drink of water at its finish. It opens over the screen it came from (a full-screen `Dialog`),
   keeps the screen on, and ends with "If you found this useful" and a link to Wingbeat's page.
+- **Mira, Wingbeat's lemur, acts out every step** (the owner, 2026-12-09: "the avatar is part of the experience"):
+  `ui/play/Mira.kt` draws her in Compose from `src/cast/mira.js` and `kit.js`'s numbers (canvas, shapes, colours,
+  joints, poses, loops, the blink, the pop at the finish); `MiraTest` holds them to Wingbeat's, copied by hand. The
+  break's own clock drives her (frames, so the break also waits while the app is out of sight), so Pause holds her;
+  under reduced motion she holds each pose still and does not blink (Wingbeat keeps the blink; Daybook stills decoration).
 
 ## Analytics (puzzle stats)
 
