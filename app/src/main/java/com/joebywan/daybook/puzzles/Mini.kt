@@ -34,6 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.platform.LocalDensity
+import com.joebywan.daybook.ui.CHROME_FONT_CAP
+import com.joebywan.daybook.ui.CappedFontScale
 import com.joebywan.daybook.core.BoardHighlight
 import com.joebywan.daybook.core.Deduction
 import com.joebywan.daybook.core.Difficulty
@@ -160,6 +164,7 @@ data class MiniState(
 private val KEY_HEIGHT = 40.dp
 private val KEY_GAP = 4.dp
 private val CLUE_HEIGHT = 44.dp
+private const val CLUE_LINES = 2
 private val GAP = 6.dp
 private val NOTE_HEIGHT = 20.dp
 private val MAX_SQUARE = 64.dp
@@ -340,7 +345,13 @@ object Mini : PuzzleType {
             contentAlignment = Alignment.Center,
         ) {
             val keyboard = KEY_HEIGHT * keyRows.size + KEY_GAP * (keyRows.size - 1)
-            val controls = NOTE_HEIGHT + CLUE_HEIGHT + keyboard + GAP
+            // Room for the clue's two lines at the player's font size (capped as fixed chrome is): at a fixed 44dp a
+            // larger system font left room for one line, and the clue was cut short (issue #547).
+            val clueStyle = MaterialTheme.typography.bodyMedium
+            val clueHeight = with(LocalDensity.current) {
+                maxOf(CLUE_HEIGHT, (clueStyle.lineHeight * CLUE_LINES).toDp() * minOf(fontScale, CHROME_FONT_CAP) / fontScale + 2.dp)
+            }
+            val controls = NOTE_HEIGHT + clueHeight + keyboard + GAP
             // Sized from both axes (CLAUDE.md): the grid leaves room for the clue and the keys.
             val room = if (constraints.hasBoundedHeight) (maxHeight - controls).coerceAtLeast(0.dp) else maxWidth
             val square = minOf(maxWidth / s.size, room / s.size, MAX_SQUARE)
@@ -397,7 +408,7 @@ object Mini : PuzzleType {
                     Modifier
                         .widthIn(max = MAX_KEYBOARD)
                         .fillMaxWidth()
-                        .height(CLUE_HEIGHT)
+                        .height(clueHeight)
                         .highlightAnchor(MiniLogic.CLUE_BAR)
                         .keepClear()
                         .ring(clueLook, glow, pulse, corner = 8.dp)
@@ -410,13 +421,17 @@ object Mini : PuzzleType {
                         Modifier.weight(1f).fillMaxHeight().clickable(enabled = interactive && current != null) { onState(s.turn()) },
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        Text(
-                            if (current == null) "Tap a square to start." else "${slots[current].number}${if (slots[current].across) "A" else "D"}  ${s.clues[current]}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (classic) scheme.onSurface else a.givenInk,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        CappedFontScale {
+                            Text(
+                                if (current == null) "Tap a square to start." else "${slots[current].number}${if (slots[current].across) "A" else "D"}  ${s.clues[current]}",
+                                style = clueStyle,
+                                color = if (classic) scheme.onSurface else a.givenInk,
+                                maxLines = CLUE_LINES,
+                                overflow = TextOverflow.Ellipsis,
+                                // A long clue on a narrow screen steps down rather than losing its end.
+                                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = clueStyle.fontSize),
+                            )
+                        }
                     }
                     ClueArrow("›", interactive) { onState(s.selectSlot(((current ?: -1) + 1) % slots.size)) }
                 }
