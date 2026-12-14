@@ -24,7 +24,10 @@ jobs:
       pull-requests: write
       issues: write          # the Dependency Dashboard is an issue
       checks: read           # automerge reads the branch's checks
-      statuses: read
+      # Write: with minimumReleaseAge Renovate posts a renovate/stability-days status on every
+      # branch. With read it pushed the first branch, was refused, logged only "Repository has
+      # changed during renovation - aborting" and opened no pull request, from 2026-10-27.
+      statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
