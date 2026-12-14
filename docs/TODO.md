@@ -6,8 +6,9 @@
   because the browser pane runs hidden): the prompt was not shown, nor light, Arcade, WebKit, a wide window (Mira beside
   the steps) or the emulator, and Mira's reach-up was not caught mid-move. At 375x537 Pause and Skip sit just below the
   fold under her. *S.*
-- [ ] **That the heartbeat stops in the background** (Compose's frame clock pausing on `ON_STOP`, the browser's rAF in a
-  hidden tab) was reasoned, not measured. If it does not, time away counts as play. *S.*
+- [ ] **Why one player was asked with Break reminder off is not known for certain.** The one path found: a second tab or
+  window on the web, whose settings flows never see another page's writes (`WebStorage.version`); the prompt now reads the
+  store when it opens. Every other setting still has that staleness across tabs until a reload. *S.*
 
 ## Arcade: what is left
 

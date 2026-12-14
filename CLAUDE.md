@@ -1356,10 +1356,14 @@ After about half an hour of play, a solve offers a short break (the owner, 2026-
 (`RestClock`, the dialog), `ui/play/ScreenBreakScreen.kt`, `core/ScreenBreak.kt`, the `rest_prompt` launch preference
 (on by default) and Settings' switch and "Take a screen break" row. `RestPromptTest`.
 
-- **Use is seen, not stored.** `DaybookApp` tells `RestClock.shared` the time every 15 s while its frames run (they stop in
-  the background on both builds), and on every solve; 5 minutes unseen is a break and starts the count again. A solve
-  30 minutes into a spell (or 30 after the last ask) asks once, 2.5 s after the solve so the finished frame comes first.
-  In memory only: a process the system ended had been away anyway.
+- **Use is seen, not stored, and it is input, never frames.** `DaybookApp` tells `RestClock.shared` the time on every
+  press, scroll and key (`seenInUse`) and on every solve; 5 minutes unseen is a break and starts the count again, so a
+  window left open and untouched is a break (the first build counted frames, which a visible browser tab draws all day:
+  it asked people who had left the page open beside other work). A solve 30 minutes into a spell (or 30 after the last
+  ask) asks once, 2.5 s after the solve so the finished frame comes first. In memory only: a process the system ended
+  had been away anyway.
+- **The switch is read from the store when the prompt would open** (`launchPrefs.restPrompt.first()`), never from the
+  composition: the web's flows see only their own page's writes, so a second tab kept asking after the first turned it off.
 - **The prompt says how long, plainly** ("about half an hour", to the nearest half hour; the owner: "30mins isn't shame,
   it's looking out for the player"), suggests a stretch and a drink of water, and offers Take a break, Not now (asked
   again in half an hour) and Don't ask again (the setting off).
