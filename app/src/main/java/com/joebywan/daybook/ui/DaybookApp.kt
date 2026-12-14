@@ -90,7 +90,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.withFrameNanos
 import kotlinx.datetime.LocalDate
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
@@ -99,6 +98,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -353,16 +356,9 @@ private fun DaybookScreens(
     val (testPuzzles, setTestPuzzles) = rememberPref(launchPrefs.showTestPuzzles, false, launchPrefs::setShowTestPuzzles)
     val (whosWhoAuto, setWhosWhoAuto) = rememberPref(launchPrefs.whosWhoAutoSolve, true, launchPrefs::setWhosWhoAutoSolve)
     WhosWhoGraphLogic.autoSolve = whosWhoAuto
-    // The rest prompt (ui/play/RestPrompt.kt): the clock sees the app in use while its frames run, which stop in the
-    // background on both builds, so time away reads as a gap. A solve past half an hour offers a screen break.
+    // The rest prompt (ui/play/RestPrompt.kt): the clock sees the app in use at each press, scroll and key (`seenInUse`
+    // on the screens below), so time with no input reads as a gap. A solve past half an hour offers a screen break.
     val (restPrompt, setRestPrompt) = rememberPref(launchPrefs.restPrompt, true, launchPrefs::setRestPrompt)
-    LaunchedEffect(Unit) {
-        while (true) {
-            withFrameNanos { }
-            RestClock.shared.seen(currentTimeMillis())
-            delay(RestClock.HEARTBEAT_MS)
-        }
-    }
     var restDue by remember { mutableStateOf(false) }
     // The spell's minutes when the prompt opens (null: closed); saved, so a rotation keeps it open with its words.
     var restOpen by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -371,7 +367,12 @@ private fun DaybookScreens(
         if (!restDue) return@LaunchedEffect
         delay(RestClock.DELAY_MS)
         restDue = false
-        restOpen = RestClock.shared.minutes(currentTimeMillis())
+        // The switch is read from the store here, not from this composition: another tab or window may have turned it
+        // off (the web's flows only see this page's own writes), and a value composed earlier can be out of date.
+        if (!launchPrefs.restPrompt.first()) return@LaunchedEffect
+        val now = currentTimeMillis()
+        restOpen = RestClock.shared.minutes(now)
+        RestClock.shared.ask(now)
     }
     // Armed while the switch is on (the web wakes its audio on the first taps); a no-op when off.
     val player = rememberTonePlayer(playSound)
@@ -527,7 +528,8 @@ private fun DaybookScreens(
         )
     }
 
-    restOpen?.let { minutes ->
+    // Not while the switch is off: a prompt restored with the screen must not outlive the setting.
+    restOpen?.takeIf { restPrompt }?.let { minutes ->
         RestDialog(
             minutes,
             onBreak = { restOpen = null; breakOpen = true },
@@ -542,7 +544,7 @@ private fun DaybookScreens(
     // A short fade between screens (none under reduced motion). Each route is its own keyed content, so a screen's
     // rememberSaveable state is kept across a rotation as before; the screen going out stays composed for the fade.
     // On the page colour: fading two screens over the bare window would dim the middle of the fade.
-    Crossfade(route, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), animationSpec = if (reducedMotion) snap() else tween(ROUTE_FADE_MS), label = "route") { current ->
+    Crossfade(route, Modifier.fillMaxSize().seenInUse().background(MaterialTheme.colorScheme.background), animationSpec = if (reducedMotion) snap() else tween(ROUTE_FADE_MS), label = "route") { current ->
     KeepPlace(keptLists, current) {
     when (current) {
         Route.Home -> when (welcome) {
@@ -846,11 +848,8 @@ private fun DaybookScreens(
                         }
                     },
                     onSolved = { seconds, hints ->
-                        // Asked once the solve is in; the clock restarts its count whether or not the prompt is shown.
-                        if (restPrompt && RestClock.shared.due(currentTimeMillis())) {
-                            RestClock.shared.ask(currentTimeMillis())
-                            restDue = true
-                        }
+                        // Asked once the solve is in; whether the switch is on is read when the prompt would open.
+                        if (RestClock.shared.due(currentTimeMillis())) restDue = true
                         // The slot moves on, so leaving and tapping the tile again is a new board.
                         if (current.day == null && level == null) scope.launch { store.newRandomNonce(puzzle.id, difficulty) }
                         // Only a solve that marks a tile: today's daily or a level board, never a random or archive one.
@@ -985,6 +984,21 @@ private fun <T> rememberPref(stored: Flow<T>, initial: T, save: suspend (T) -> U
     val set = remember { { value: T -> picked = value; scope.launch { save(value) }; Unit } }
     return (picked ?: fromStore) to set
 }
+
+/**
+ * Tells the rest prompt's clock the app is in use: every press, scroll and key on the way down to the screen. Input, not
+ * frames: a window left open beside other work draws frames all day (a browser tab in sight, split screen).
+ */
+internal fun Modifier.seenInUse(seen: () -> Unit = { RestClock.shared.seen(currentTimeMillis()) }): Modifier = this
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val type = awaitPointerEvent(PointerEventPass.Initial).type
+                if (type == PointerEventType.Press || type == PointerEventType.Scroll) seen()
+            }
+        }
+    }
+    .onPreviewKeyEvent { seen(); false }
 
 /** The device's clock, for analytics. */
 private object PlatformClock : StatsClock {

@@ -11,10 +11,11 @@ import androidx.compose.runtime.Composable
 /**
  * The rest prompt's clock: how long the app has been in use without a break. A solve after [PLAY_MS] of it asks the
  * player, once, whether to take a screen break; the next ask is [PLAY_MS] after that one. Time away of [BREAK_MS] or
- * more (the app in the background, the screen off, the tab hidden) is a break, and starts the count again.
+ * more (the app in the background, the screen off, or left open and untouched) is a break, and starts the count again.
  *
- * Use is seen through [seen], which the app calls every [HEARTBEAT_MS] while its frames run (they stop in the
- * background on both builds), and on every solve. Times are wall-clock millis, read by the caller, so this is pure.
+ * Use is seen through [seen], which the app calls on every press, scroll and key, and on every solve. Not while its
+ * frames run: a window left open beside other work draws frames all day. So [BREAK_MS] of thinking with no touch also
+ * reads as a break, which errs towards asking less. Times are wall-clock millis, read by the caller, so this is pure.
  * Held in memory only: a process the system ended was almost always in the background for a while.
  */
 class RestClock {
@@ -53,7 +54,6 @@ class RestClock {
     companion object {
         const val PLAY_MS = 30 * 60_000L
         const val BREAK_MS = 5 * 60_000L
-        const val HEARTBEAT_MS = 15_000L
         /** After the solve, so the finished frame, its confetti and its sound come first. */
         const val DELAY_MS = 2_500L
 

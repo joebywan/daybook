@@ -14,12 +14,12 @@ import org.junit.Test
 class RestPromptTest {
     private val minute = 60_000L
 
-    /** Seen every heartbeat from [from] to [to] minutes, as the app is while its frames run. */
+    /** A touch every 15 s from [from] to [to] minutes, as the app sees a player at a board. */
     private fun RestClock.play(from: Long, to: Long) {
         var t = from * minute
         while (t <= to * minute) {
             seen(t)
-            t += RestClock.HEARTBEAT_MS
+            t += 15_000L
         }
     }
 
@@ -48,7 +48,7 @@ class RestPromptTest {
     fun timeAwayIsABreakAndStartsTheCountAgain() {
         val c = RestClock()
         c.play(0, 25)
-        // Five minutes with no frames (the app in the background, the screen off).
+        // Five minutes with no input (the app in the background, the screen off, or left open and untouched).
         c.play(30, 50)
         assertFalse(c.due(50 * minute))
         c.play(50, 60)
