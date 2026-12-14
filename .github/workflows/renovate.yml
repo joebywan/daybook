@@ -45,6 +45,11 @@ jobs:
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_PLATFORM: github
+          # Under RENOVATE_TOKEN Renovate is the token's owner. Its branches, pull requests and
+          # dashboard were made as github-actions[bot] and the checksum job still commits as it,
+          # so keep that author; renovate.json's ignorePrAuthor makes it see what the bot opened
+          # (without it, it opened a second dashboard and lost track of its open pull request).
+          RENOVATE_GIT_AUTHOR: 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
           LOG_LEVEL: info
           # The action mounts /tmp into Renovate's container, so the runner can read this after.
           RENOVATE_LOG_FILE: /tmp/renovate.log
@@ -118,8 +123,8 @@ jobs:
           retention-days: 1
 
   # Holds the write token and runs nothing from the branch. The same author as Renovate's own
-  # commits (renovate.json's gitAuthor, which RENOVATE_TOKEN would otherwise change to the
-  # token's owner), so Renovate does not take the branch for edited by hand and stop rebasing it.
+  # commits (RENOVATE_GIT_AUTHOR above), so Renovate does not take the branch for edited by hand
+  # and stop rebasing it.
   checksums-commit:
     needs: [checksums-needed, checksums-generate]
     if: ${{ !cancelled() && needs.checksums-needed.outputs.branches != '[]' && needs.checksums-needed.outputs.branches != '' }}
