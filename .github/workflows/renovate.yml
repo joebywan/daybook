@@ -118,7 +118,8 @@ jobs:
           retention-days: 1
 
   # Holds the write token and runs nothing from the branch. The same author as Renovate's own
-  # commits, so Renovate does not take the branch for edited by hand and stop rebasing it.
+  # commits (renovate.json's gitAuthor, which RENOVATE_TOKEN would otherwise change to the
+  # token's owner), so Renovate does not take the branch for edited by hand and stop rebasing it.
   checksums-commit:
     needs: [checksums-needed, checksums-generate]
     if: ${{ !cancelled() && needs.checksums-needed.outputs.branches != '[]' && needs.checksums-needed.outputs.branches != '' }}
