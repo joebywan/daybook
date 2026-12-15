@@ -248,6 +248,9 @@ object Lamps : PuzzleType {
         val bulb = BoardHues.mark(HUE_LIGHT)
         val rimInk = BoardHues.ink(HUE_LIGHT, dark)
         val crossInk = BoardHues.ink(HUE_CROSS, dark)
+        // Classic's clay sat at the amber bulb's own lightness on the lit wash, so a wrong lamp barely changed (issue 558):
+        // what is wrong takes Arcade's red, and a ring round its square so it is not the colour alone.
+        val bad = if (dark) ArcadeBoard.Dark else ArcadeBoard.Light
         val hl = overlay.highlight
         val dim = !hl.isEmpty
         fun named(i: Int) = i in hl.strong || i in hl.soft
@@ -270,7 +273,7 @@ object Lamps : PuzzleType {
                     // A 0 is met from the start, so only a number with lamps to find turns green when it has them.
                     val met = want > 0 && s.lampsBeside(i) == want
                     val block = when {
-                        i in overlay.badWalls -> scheme.error
+                        i in overlay.badWalls -> bad.error
                         met -> scheme.primary
                         else -> wall
                     }
@@ -278,7 +281,7 @@ object Lamps : PuzzleType {
                     if (want >= 0) {
                         val layout = digits[want]
                         val ink = when {
-                            i in overlay.badWalls -> scheme.onError
+                            i in overlay.badWalls -> bad.errorInk
                             met -> scheme.onPrimary
                             else -> wallText
                         }
@@ -287,7 +290,11 @@ object Lamps : PuzzleType {
                 } else {
                     if (lit[i]) drawRect(light.copy(alpha = light.alpha * fade), Offset(x, y), Size(u, u))
                     when (s.marks[i]) {
-                        LampsLogic.LAMP_MARK -> drawLamp(x, y, u, if (i in overlay.badLamps) scheme.error else bulb, rimInk, fade)
+                        LampsLogic.LAMP_MARK -> if (i in overlay.badLamps) {
+                            val ring = u * 0.08f
+                            drawRect(bad.error.copy(alpha = fade), Offset(x + ring / 2, y + ring / 2), Size(u - ring, u - ring), style = Stroke(ring))
+                            drawLamp(x, y, u, bad.error, bad.error, fade)
+                        } else drawLamp(x, y, u, bulb, rimInk, fade)
                         LampsLogic.CROSS -> drawCross(x, y, u, crossInk.copy(alpha = fade))
                     }
                 }
