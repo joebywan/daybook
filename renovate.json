@@ -6,7 +6,6 @@
     ":semanticCommitsDisabled",
     "helpers:pinGitHubActionDigests"
   ],
-  "ignorePrAuthor": true,
   "timezone": "Australia/Sydney",
   "schedule": ["every weekend"],
   "labels": ["dependencies"],

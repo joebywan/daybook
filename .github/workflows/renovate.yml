@@ -47,9 +47,11 @@ jobs:
           RENOVATE_PLATFORM: github
           # Under RENOVATE_TOKEN Renovate is the token's owner. Its branches, pull requests and
           # dashboard were made as github-actions[bot] and the checksum job still commits as it,
-          # so keep that author; renovate.json's ignorePrAuthor makes it see what the bot opened
-          # (without it, it opened a second dashboard and lost track of its open pull request).
+          # so keep that author, and read every pull request and issue, not only its own user's
+          # (without that it opened a second dashboard and lost track of its open pull request).
+          # In renovate.json ignorePrAuthor was a config warning and changed nothing.
           RENOVATE_GIT_AUTHOR: 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
+          RENOVATE_IGNORE_PR_AUTHOR: 'true'
           LOG_LEVEL: info
           # The action mounts /tmp into Renovate's container, so the runner can read this after.
           RENOVATE_LOG_FILE: /tmp/renovate.log
