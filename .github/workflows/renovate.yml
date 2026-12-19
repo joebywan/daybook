@@ -99,11 +99,13 @@ jobs:
     needs: checksums-needed
     if: ${{ !cancelled() && needs.checksums-needed.outputs.branches != '[]' && needs.checksums-needed.outputs.branches != '' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 75
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
       fail-fast: false
+      # Five at once got 429 Too Many Requests from Maven Central (2026-12-18).
+      max-parallel: 2
       matrix:
         branch: ${{ fromJSON(needs.checksums-needed.outputs.branches) }}
     steps:
@@ -114,7 +116,15 @@ jobs:
 
       - uses: ./.github/actions/setup-build
 
-      - run: ./gradlew --write-verification-metadata sha256 test assembleRelease bundleRelease :app:assembleDebug :web:wasmJsBrowserDistribution
+      # Resolves the dependencies only (build.gradle.kts says how it was checked against the full build,
+      # which ran out of memory compiling the web app). Tried three times: a refused download is the
+      # usual failure, and a branch left without checksums fails its whole CI.
+      - run: |
+          for try in 1 2 3; do
+            ./gradlew --write-verification-metadata sha256 resolveAllDependencies && exit 0
+            echo "::warning::try $try failed"; sleep 60
+          done
+          exit 1
 
       - run: cp gradle/verification-metadata.xml "checksums-${{ strategy.job-index }}.xml"
 
@@ -186,3 +196,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: tools/dispatch-ci-for-renovate.sh
+
+  # Renovate merges a pull request only once its build is green, so one that stays red waits
+  # silently: say so in one issue (tools/renovate-stuck-prs.sh).
+  stuck-prs:
+    needs: build-prs
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    permissions:
+      issues: write
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report Renovate's pull requests stuck on a failing build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/renovate-stuck-prs.sh

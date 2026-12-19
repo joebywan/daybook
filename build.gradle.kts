@@ -29,3 +29,32 @@ allprojects {
         the<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec>().downloadBaseUrl.noDownload()
     }
 }
+
+// `./gradlew --write-verification-metadata sha256 resolveAllDependencies` records every checksum the build needs
+// without compiling or testing anything: renovate.yml's checksum job, and the command in CLAUDE.md. The full build it
+// replaced ran out of memory and hit Maven Central's rate limit (2026-12-18). Each project resolves all its
+// configurations; the root adds the few downloads made only when a task runs (aapt2, the web toolchain, Compose
+// resources), found by diffing against the full build's checksums from an empty file.
+allprojects {
+    tasks.register("resolveAllDependencies") {
+        val all = buildscript.configurations + configurations
+        doLast {
+            all.filter { it.isCanBeResolved }.forEach { c ->
+                // External modules only: the test classpaths also name :app itself, whose variants cannot be told
+                // apart outside a real task. Strict, so a refused download fails the run instead of leaving a gap.
+                c.incoming.artifactView {
+                    componentFilter { it is org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+                }.files.files
+            }
+        }
+    }
+}
+tasks.named("resolveAllDependencies") {
+    dependsOn(
+        ":app:processDebugResources",
+        ":kotlinWasmNodeJsSetup",
+        ":kotlinWasmYarnSetup",
+        ":web:kotlinWasmBinaryenSetup",
+        ":web:wasmJsResolveResourcesFromDependencies",
+    )
+}
