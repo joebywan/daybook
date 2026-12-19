@@ -1699,7 +1699,9 @@ assertion loose enough to survive the bug is the same thing wearing a number.
   and the diff reviewed. On Renovate's PRs `renovate.yml` does it, two branches at a time with retries, and nobody
   reviews it: every update merges itself on green CI (the owner, 2026-11-01), and the 7-day `minimumReleaseAge` is the
   supply-chain protection. A Renovate PR whose `build` or `web-parity` stays red is listed in one issue
-  ("Renovate pull requests stuck on a failing build", `tools/renovate-stuck-prs.sh`), rewritten every night.
+  ("Renovate pull requests stuck on a failing build", `tools/renovate-stuck-prs.sh`), rewritten every night. Renovate
+  bumps the wrapper's `distributionUrl` but not its `distributionSha256Sum`; the same job sets it from Gradle's published
+  `.sha256` (`tools/gradle-wrapper-sha.sh`), and a hand-made Gradle bump runs that script too.
 
 ## Settled — do not reopen
 
