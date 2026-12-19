@@ -40,7 +40,10 @@ val buildVersionName = System.getenv("DAYBOOK_VERSION_NAME") ?: "0.1.0"
 
 android {
     namespace = "com.joebywan.daybook"
-    compileSdk = 37
+    // 37.1: Compose 1.13.1 (BOM 2026.12.00) refuses to build against 37.0 (checkDebugAarMetadata).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         // Locked: changing this after the first release makes every installed copy un-updatable.
