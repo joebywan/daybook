@@ -1693,10 +1693,13 @@ assertion loose enough to survive the bug is the same thing wearing a number.
   certificate, name or debuggable flag is wrong. A green Gradle build is **not** proof of signing.
 - Actions are pinned to commit SHAs (`# vX.Y.Z` beside each); pin a new one the same way. Gradle
   verifies every dependency against `gradle/verification-metadata.xml` (sha256). A dependency or
-  plugin change must regenerate it: `./gradlew --no-daemon --write-verification-metadata sha256 test
-  assembleRelease bundleRelease :app:assembleDebug :web:wasmJsBrowserDistribution`, and the diff
-  reviewed. On Renovate's PRs `renovate.yml` does it and nobody reviews it: every update merges itself on green CI
-  (the owner, 2026-11-01), and the 7-day `minimumReleaseAge` is the supply-chain protection.
+  plugin change must regenerate it: `./gradlew --no-daemon --write-verification-metadata sha256
+  resolveAllDependencies` (resolves every configuration plus the few downloads made only when a task runs, compiling
+  nothing; a new download made only inside a task means adding that task to its `dependsOn` in `build.gradle.kts`),
+  and the diff reviewed. On Renovate's PRs `renovate.yml` does it, two branches at a time with retries, and nobody
+  reviews it: every update merges itself on green CI (the owner, 2026-11-01), and the 7-day `minimumReleaseAge` is the
+  supply-chain protection. A Renovate PR whose `build` or `web-parity` stays red is listed in one issue
+  ("Renovate pull requests stuck on a failing build", `tools/renovate-stuck-prs.sh`), rewritten every night.
 
 ## Settled — do not reopen
 
