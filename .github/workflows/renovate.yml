@@ -118,10 +118,12 @@ jobs:
 
       # Resolves the dependencies only (build.gradle.kts says how it was checked against the full build,
       # which ran out of memory compiling the web app). Tried three times: a refused download is the
-      # usual failure, and a branch left without checksums fails its whole CI.
+      # usual failure, and a branch left without checksums fails its whole CI. --refresh-dependencies:
+      # a BOM a pom imports is read, and recorded, only when that pom is parsed afresh, so the restored
+      # cache left kotlinx-coroutines-bom 1.11.0 out of #560's checksums (2026-12-19).
       - run: |
           for try in 1 2 3; do
-            ./gradlew --write-verification-metadata sha256 resolveAllDependencies && exit 0
+            ./gradlew --refresh-dependencies --write-verification-metadata sha256 resolveAllDependencies && exit 0
             echo "::warning::try $try failed"; sleep 60
           done
           exit 1
