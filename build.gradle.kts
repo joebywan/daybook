@@ -39,6 +39,9 @@ allprojects {
 allprojects {
     tasks.register("resolveAllDependencies") {
         val all = buildscript.configurations + configurations
+        // The Skia runtime jar (skiko-wasm) comes from a variant of the web classpath only this task asks for. Matched by
+        // prefix: Compose Multiplatform renamed it (unpackSkikoWasmRuntime in 1.12, unpackSkikoRuntimeForWasmJs in 1.13).
+        dependsOn(tasks.matching { it.name.startsWith("unpackSkiko") })
         doLast {
             all.filter { it.isCanBeResolved }.forEach { c ->
                 // External modules only: the test classpaths also name :app itself, whose variants cannot be told
