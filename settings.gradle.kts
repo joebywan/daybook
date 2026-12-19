@@ -1,8 +1,11 @@
 pluginManagement {
+    // No Gradle Plugin Portal: every plugin here is on Google's repository or Maven Central, and the portal serves its
+    // own copy of the Kotlin and Compose plugin markers with different checksums. When Central refused a download
+    // (429), Gradle fell back to the portal and dependency verification failed, which CI reported as "plugin not
+    // found" (2026-12-18/19), and the portal's copy stayed in the Gradle cache for later runs.
     repositories {
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
