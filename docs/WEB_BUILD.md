@@ -7,7 +7,8 @@ The whole app â€” all puzzles, home, play, archive, stats, walkthroughs, saves â
 browser, via Compose Multiplatform on Kotlin/Wasm (`wasmJs`) with the repo's Kotlin (versions in `gradle/libs.versions.toml`).
 Live at https://knowhowit.com.au/daybook/. Needs Safari 18.2+ / iOS 18.2+ for WasmGC (Chrome 119, Firefox 120). `boot.js` checks for it before loading
 `daybook.js` and, without it (or with WebAssembly off, as in iOS Lockdown Mode), replaces the loading note with why
-and what to do, rather than hanging on it.
+and what to do, rather than hanging on it. If the app starts but makes no WebGL draw call within 8 s (or loses its
+context and is not reloading), it shows a screen to screenshot: user agent, screen, GPU, errors caught.
 
 ### How it is put together
 
