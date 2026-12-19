@@ -2,7 +2,7 @@
 // no network at all, which is the point of an app whose puzzles are generated on the device.
 //
 // Freshness after a deploy comes from the fetch rules rather than from this file changing:
-//  - the page and anything without a content hash in its name (index.html, daybook.js, the
+//  - the page and anything without a content hash in its name (index.html, boot.js, daybook.js, the
 //    manifest) is network-first, falling back to the cache when offline or slow;
 //  - files whose names carry a content hash (the build's .wasm) never change under that name, so
 //    they are cache-first, and a deploy simply asks for new names.
@@ -12,6 +12,7 @@ const CACHE = 'daybook-v2';
 const NETWORK_TIMEOUT_MS = 4000;
 const SHELL = [
   './',
+  'boot.js',
   'daybook.js',
   'manifest.webmanifest',
   'favicon.svg',

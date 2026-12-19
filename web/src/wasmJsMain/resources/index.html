@@ -113,7 +113,8 @@
 <body>
   <div id="loading"><img src="favicon.svg" width="44" height="44" alt=""><span>Opening Daybook…</span></div>
   <div id="app"></div>
-  <script src="daybook.js"></script>
+  <!-- boot.js checks the browser can run the app, then loads daybook.js, or says why it cannot. -->
+  <script src="boot.js"></script>
   <script>
     // Offline after the first visit: see sw.js. The worker only starts controlling the page after
     // this load, so the page tells it everything it fetched — once at load, and once more when the

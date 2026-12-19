@@ -5,7 +5,9 @@ Moved out of CLAUDE.md. Read before touching `web/`, the platform seam, or anyth
 
 The whole app — all puzzles, home, play, archive, stats, walkthroughs, saves — in a
 browser, via Compose Multiplatform on Kotlin/Wasm (`wasmJs`) with the repo's Kotlin (versions in `gradle/libs.versions.toml`).
-Live at https://knowhowit.com.au/daybook/. Needs Safari 18.2+ / iOS 18.2+ for WasmGC.
+Live at https://knowhowit.com.au/daybook/. Needs Safari 18.2+ / iOS 18.2+ for WasmGC (Chrome 119, Firefox 120). `boot.js` checks for it before loading
+`daybook.js` and, without it (or with WebAssembly off, as in iOS Lockdown Mode), replaces the loading note with why
+and what to do, rather than hanging on it.
 
 ### How it is put together
 
