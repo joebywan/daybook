@@ -42,6 +42,11 @@
       "groupName": "Jetpack Compose"
     },
     {
+      "description": "Compose Multiplatform's plugin and libraries (the web build) move together: material3 1.13.0 alone on Compose 1.12.2 failed to link Skia in the browser (#562).",
+      "matchPackageNames": ["/^org\\.jetbrains\\.compose/"],
+      "groupName": "Compose Multiplatform"
+    },
+    {
       "description": "AGP and Kotlin move together with the Compose compiler plugin. AGP 9 compiles Kotlin itself, so the app applies no kotlin-android plugin; the compose plugin carries the Kotlin version.",
       "matchPackageNames": [
         "com.android.application",
