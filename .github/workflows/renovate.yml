@@ -116,6 +116,10 @@ jobs:
 
       - uses: ./.github/actions/setup-build
 
+      # Renovate bumps the wrapper's distributionUrl but not its checksum, and the wrapper then refuses
+      # the download (#572). The commit job below sets it the same way on the branch.
+      - run: tools/gradle-wrapper-sha.sh
+
       # Resolves the dependencies only (build.gradle.kts says how it was checked against the full build,
       # which ran out of memory compiling the web app). Tried three times: a refused download is the
       # usual failure, and a branch left without checksums fails its whole CI. --refresh-dependencies:
@@ -159,6 +163,9 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # main's copy, taken before switching: this job holds the write token and runs nothing from a branch.
+          wrapper_sha="$RUNNER_TEMP/gradle-wrapper-sha.sh"
+          cp tools/gradle-wrapper-sha.sh "$wrapper_sha"
           i=0
           for branch in $(jq -r '.[]' <<< "$BRANCHES"); do
             file="$CHECKSUMS/checksums-$i.xml"
@@ -167,6 +174,7 @@ jobs:
             git fetch --depth=1 origin "$branch"
             git switch -C "$branch" FETCH_HEAD
             cp "$file" gradle/verification-metadata.xml
+            bash "$wrapper_sha"
             if git diff --quiet; then
               echo "$branch: checksums already right"
             else
