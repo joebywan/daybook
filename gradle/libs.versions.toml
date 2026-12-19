@@ -9,7 +9,7 @@ serialization = "1.12.0"
 # One version for both builds: Android and the web read dates through the same code.
 datetime = "0.8.0"
 junit = "4.13.2"
-robolectric = "4.17"
+robolectric = "4.18.1"
 desugarJdkLibs = "2.1.5"
 composeMultiplatform = "1.12.2"
 
