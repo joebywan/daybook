@@ -30,11 +30,12 @@ allprojects {
     }
 }
 
-// `./gradlew --write-verification-metadata sha256 resolveAllDependencies` records every checksum the build needs
-// without compiling or testing anything: renovate.yml's checksum job, and the command in CLAUDE.md. The full build it
-// replaced ran out of memory and hit Maven Central's rate limit (2026-12-18). Each project resolves all its
-// configurations; the root adds the few downloads made only when a task runs (aapt2, the web toolchain, Compose
-// resources), found by diffing against the full build's checksums from an empty file.
+// `./gradlew --refresh-dependencies --write-verification-metadata sha256 resolveAllDependencies` records every
+// checksum the build needs without compiling or testing anything: renovate.yml's checksum job, and the command in
+// CLAUDE.md. The full build it replaced ran out of memory and hit Maven Central's rate limit (2026-12-18). Each
+// project resolves all its configurations; the root adds the few downloads made only when a task runs (aapt2, the
+// web toolchain, Compose resources), found by diffing against the full build's checksums from an empty file.
+// --refresh-dependencies because a BOM a pom imports is read, and so recorded, only when the pom is parsed afresh.
 allprojects {
     tasks.register("resolveAllDependencies") {
         val all = buildscript.configurations + configurations
