@@ -58,3 +58,10 @@ tasks.named("resolveAllDependencies") {
         ":web:wasmJsResolveResourcesFromDependencies",
     )
 }
+// processDebugResources (for aapt2) runs checkDebugAarMetadata, which fails a dependency update that needs a newer
+// compileSdk (#561). That is CI's to report, not a reason to leave the branch without checksums.
+gradle.taskGraph.whenReady {
+    if (hasTask(":resolveAllDependencies")) {
+        allTasks.filter { it.name.endsWith("AarMetadata") }.forEach { it.enabled = false }
+    }
+}
