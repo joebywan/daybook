@@ -11,7 +11,7 @@ datetime = "0.8.0"
 junit = "4.13.2"
 robolectric = "4.18.1"
 desugarJdkLibs = "2.1.5"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -29,7 +29,7 @@ androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 # Web (Compose Multiplatform) coordinates; the plugin's compose.* accessors are deprecated.
-jb-compose-material3 = { group = "org.jetbrains.compose.material3", name = "material3", version = "1.9.0" } # versioned apart from the rest, as the plugin's own default was
+jb-compose-material3 = { group = "org.jetbrains.compose.material3", name = "material3", version = "1.13.0" } # versioned apart from the rest, as the plugin's own default was
 jb-compose-resources = { group = "org.jetbrains.compose.components", name = "components-resources", version.ref = "composeMultiplatform" }
 # Pinned at 1.7.3, the last published; see docs/TODO.md.
 jb-compose-material-icons-extended = { group = "org.jetbrains.compose.material", name = "material-icons-extended", version = "1.7.3" }
