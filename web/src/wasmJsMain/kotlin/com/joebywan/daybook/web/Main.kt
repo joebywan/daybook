@@ -9,6 +9,7 @@ import com.joebywan.daybook.core.PuzzleRegistry
 import com.joebywan.daybook.core.PuzzleType
 import com.joebywan.daybook.platform.currentDate
 import com.joebywan.daybook.platform.dateOverride
+import com.joebywan.daybook.platform.diagMark
 import com.joebywan.daybook.core.TodaysThree
 import com.joebywan.daybook.data.Completion
 import com.joebywan.daybook.data.LevelSolve
@@ -246,6 +247,7 @@ fun main() {
     // `?screen=stats&share` opens the day's share preview.
     if (params["screen"] == "stats") sharePreviewOpen = "share" in params
 
+    diagMark("main ran")
     ComposeViewport(viewportContainerId = "app") {
         DaybookWebApp(params)
     }
@@ -254,4 +256,5 @@ fun main() {
     followRotation()
     reloadOnLostContext()
     focusCanvas()
+    diagMark("viewport made")
 }

@@ -11,6 +11,7 @@ import com.joebywan.daybook.core.Levels
 import com.joebywan.daybook.core.PuzzleRegistry
 import com.joebywan.daybook.data.KeyValueStore
 import com.joebywan.daybook.platform.WithSymbolFonts
+import com.joebywan.daybook.platform.diagMark
 import com.joebywan.daybook.platform.currentDate
 import com.joebywan.daybook.ui.DaybookApp
 import com.joebywan.daybook.ui.Route
@@ -33,6 +34,7 @@ import kotlinx.datetime.LocalDate
  */
 @Composable
 fun DaybookWebApp(params: Map<String, String>) {
+    diagMark("app composed")
     val start = remember {
         val puzzleParam = params["puzzle"]
         val launch = WebStores.get(KeyValueStore.LAUNCH)

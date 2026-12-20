@@ -10,7 +10,9 @@ Live at https://knowhowit.com.au/daybook/. Needs Safari 18.2+ / iOS 18.2+ for Wa
 and what to do, rather than hanging on it. If the app starts but makes no WebGL draw call within 8 s (or loses its
 context and is not reloading), it shows a screen to screenshot or copy: device, viewport, storage, service worker,
 earlier crashes, wasm and WebGL capabilities, the app's canvas and context, counts of GL calls and frames, shader or
-link failures, errors and the console. An uncaught error or a console error naming an exception after the start opens
+link failures, errors and the console, and what the app itself reached (`diagMark`: main ran, composed, each symbol font,
+content shown) with two heartbeats (`diagBeat`: a coroutine timer each second, Compose's frame clock for 120 frames), which
+tell coroutines that stopped from a frame clock that stopped from content never shown. An uncaught error or a console error naming an exception after the start opens
 it too. `?diag` keeps a Diagnostics button on screen to open it at any moment and keeps counting all visit; otherwise
 the GL and frame hooks come off 8 s after the start once the app draws (the console capture stays). Once the app's `main` has run, the
 screen offers Send to developer: on that tap only, the details go to the stats receiver (`stats/apps-script/Code.gs`)
