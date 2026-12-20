@@ -8,7 +8,10 @@ browser, via Compose Multiplatform on Kotlin/Wasm (`wasmJs`) with the repo's Kot
 Live at https://knowhowit.com.au/daybook/. Needs Safari 18.2+ / iOS 18.2+ for WasmGC (Chrome 119, Firefox 120). `boot.js` checks for it before loading
 `daybook.js` and, without it (or with WebAssembly off, as in iOS Lockdown Mode), replaces the loading note with why
 and what to do, rather than hanging on it. If the app starts but makes no WebGL draw call within 8 s (or loses its
-context and is not reloading), it shows a screen to screenshot: user agent, screen, GPU, errors caught.
+context and is not reloading), it shows a screen to screenshot or copy: device, viewport, storage, service worker,
+earlier crashes, wasm and WebGL capabilities, the app's canvas and context, counts of GL calls and frames, shader or
+link failures, errors and the console. `?diag` shows it on any device after 8 s, to compare with a working one. Once
+the app draws, the counting hooks are taken off.
 
 ### How it is put together
 
