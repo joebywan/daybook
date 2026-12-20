@@ -62,6 +62,7 @@ jobs:
           persist-credentials: false
 
       - name: Fetch the bundle from the release
+        id: fetch
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
@@ -71,6 +72,11 @@ jobs:
           gh release download ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --dir play --pattern '*.aab'
           ls -la play
           test -n "$(ls -1 play/*.aab 2>/dev/null)" || { echo "::error::no .aab on release $TAG"; exit 1; }
+          # R8's mapping, so Play's crash pages show real names. Releases before 1.55.446 have none: upload without it.
+          if gh release download ${TAG:+"$TAG"} --repo "$GITHUB_REPOSITORY" --pattern '*-mapping.txt.gz' --output mapping.txt.gz; then
+            gunzip -c mapping.txt.gz > mapping.txt
+            echo "mapping=mapping.txt" >> "$GITHUB_OUTPUT"
+          fi
 
       # Play's "What's new" for this release: the one copy of the text is the F-Droid changelog, rewritten each release.
       # The action wants a folder of whatsnew-<locale> files; Play takes at most 500 characters, so a longer note fails here.
@@ -87,6 +93,7 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.joebywan.daybook
           releaseFiles: play/*.aab
+          mappingFile: ${{ steps.fetch.outputs.mapping }}
           track: ${{ inputs.track || 'production' }}
           status: completed
           whatsNewDirectory: whatsnew

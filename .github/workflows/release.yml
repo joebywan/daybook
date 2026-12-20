@@ -117,8 +117,11 @@ jobs:
           NAME="daybook-${{ steps.version.outputs.name }}"
           cp app/build/outputs/apk/release/app-release.apk "$NAME.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$NAME.aab"
+          # R8's map back to real names, for reading a crash trace (Play's and the stats sheet's). ~70 MB, ~8 gzipped.
+          gzip -9 -n -c app/build/outputs/mapping/release/mapping.txt > "$NAME-mapping.txt.gz"
           echo "apk=$NAME.apk" >> "$GITHUB_OUTPUT"
           echo "aab=$NAME.aab" >> "$GITHUB_OUTPUT"
+          echo "mapping=$NAME-mapping.txt.gz" >> "$GITHUB_OUTPUT"
 
       # --target: without it the tag lands on the branch head when the release is created, which is a
       # later commit whenever another merge arrived while this run was queued. The APK would then not
@@ -132,6 +135,7 @@ jobs:
           gh release create "v${{ steps.version.outputs.name }}" \
             "${{ steps.artifact.outputs.apk }}" \
             "${{ steps.artifact.outputs.aab }}" \
+            "${{ steps.artifact.outputs.mapping }}" \
             --title "Daybook ${{ steps.version.outputs.name }}" \
             --target "$GITHUB_SHA" \
             --notes "$(cat fastlane/metadata/android/en-US/changelogs/default.txt)" \

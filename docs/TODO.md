@@ -1,5 +1,15 @@
 # Daybook TODO
 
+## Android crash: "Underflow in restore"
+
+- [ ] **The only crash Play reports** (every Android crash in the stats sheet too: 26 rows, 14 installs, 1.53.407 on; Samsung,
+  Redmi, Motorola, Android 11 to 16). `Canvas.restore` underflows at the restore of Compose's own `CanvasDrawScope.draw`, so
+  some draw block in that node popped one save too many; the stack names no app frame. The app's only hand-made pair,
+  `feelSquare`'s `saveLayer`/`restore`, looks balanced; 24,000 monkey events on an API 36 emulator did not reproduce it.
+  Releases from 1.55.446 carry `daybook-<version>-mapping.txt.gz` and Play gets the mapping, so the next traces decode
+  (`retrace` in the SDK's cmdline-tools; an older release's mapping comes from building its tag with its
+  `DAYBOOK_VERSION_*`, which reproduces its `r8-map-id`). *M.*
+
 ## Break reminder and screen break
 
 - [ ] **Seen rendered only in Chromium, dark Classic, 390x844 and 375x537** (the web build from CI, frames driven by hand
