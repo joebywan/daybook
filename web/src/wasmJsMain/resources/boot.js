@@ -52,7 +52,7 @@
     try { loads = +(sessionStorage.getItem('daybook_loads') || 0) + 1; sessionStorage.setItem('daybook_loads', loads); } catch (e) {}
     const fail = (why) => { if (failed || diag) return; failed = why; setTimeout(() => problem(), 1500); };
     const clip = (x, n) => { try { return String(x).slice(0, n || 400); } catch (e) { return '?'; } };
-    const note = (what) => keep(seen, ms() + 'ms ' + clip(what || 'unknown', 600));
+    const note = (what) => keep(seen, ms() + 'ms ' + clip(what || 'unknown', 6000));
     const mark = (name) => { if (!(name in marks)) marks[name] = ms(); };
     addEventListener('error', e => {
       note('error: ' + ((e.error && e.error.stack) || e.message || (e.target && e.target.src ? 'failed to load ' + e.target.src : 'unknown')));
@@ -68,16 +68,18 @@
       const real = console[level];
       if (!real) continue;
       console[level] = function (...args) {
-        const text = clip(args.map(a => (a && a.stack) || a).join(' '), 600);
+        const text = clip(args.map(a => (a && a.stack) || a).join(' '), 3000);
         keep(logs, ms() + 'ms ' + level + ': ' + text);
         if (started && level === 'error' && /exception|error/i.test(text)) fail('console');
         return real.apply(this, args);
       };
     }
-    const raf = self.requestAnimationFrame;
-    hook(self, 'requestAnimationFrame', function (f) {
-      return raf.call(this, t => { if (!frames++) mark('first frame'); lastFrame = ms(); return f(t); });
-    });
+    // The page's frames, counted by a loop of our own. Never wrap requestAnimationFrame: the app's coroutine dispatcher
+    // and frame clock run through it, and with it wrapped WebKit hit "Fatal exception in coroutines machinery" (CI's
+    // parity pages, and the iPad).
+    let counting = true;
+    const tick = () => { if (!frames++) mark('first frame'); lastFrame = ms(); if (counting || diag) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
     for (const ev of ['resize', 'pageshow', 'pagehide', 'visibilitychange', 'focus', 'blur', 'orientationchange']) {
       addEventListener(ev, () => { counts['event ' + ev] = (counts['event ' + ev] || 0) + 1; }, true);
     }
@@ -190,7 +192,7 @@
       out.push('Storage ' + store);
       try {
         const crashes = JSON.parse(localStorage.getItem('daybook_crashes') || '[]');
-        for (const c of crashes.slice(-3)) out.push('Earlier crash ' + new Date(c.at).toISOString() + ' ' + c.puzzle + ': ' + clip(c.trace, 400));
+        for (const c of crashes.slice(-3)) out.push('Earlier crash ' + new Date(c.at).toISOString() + ' ' + c.puzzle + ': ' + clip(c.trace, 3000));
       } catch (e) {}
       const t = performance.getEntriesByType('navigation')[0];
       if (t) out.push('Load: ' + t.type + ', response ' + Math.round(t.responseEnd) + 'ms, dom ' + Math.round(t.domContentLoadedEventEnd) +
@@ -232,7 +234,7 @@
       const lines = [];
       const add = (...xs) => { for (const x of xs) try { lines.push(...[].concat(typeof x === 'function' ? x() : x)); } catch (e) { lines.push('(' + e + ')'); } };
       add(new Date().toISOString() + ' ' + location.href, navigator.userAgent, pageInfo, wasmInfo, glInfo, contextInfo);
-      add('Draw calls ' + draws + ', frames ' + frames + ', last draw ' + lastDraw + 'ms, last frame ' + lastFrame + 'ms, now ' +
+      add('Draw calls ' + draws + ', page frames ' + frames + ', last draw ' + lastDraw + 'ms, last frame ' + lastFrame + 'ms, now ' +
         ms() + 'ms' + (started && !diag ? ' (counting stops 8 s after the start)' : '') + ', loads in this tab ' + loads +
         (failed ? ', opened by ' + failed : ''), 'Timeline ' + JSON.stringify(marks));
       add('Counts ' + JSON.stringify(counts));
@@ -260,10 +262,12 @@
       };
       add('p', failed ? 'Daybook hit a problem' : draws ? 'Daybook diagnostics' : "Daybook started but couldn't draw the screen",
         { fontWeight: '600', fontSize: '17px' });
-      add('p', 'Please tap Copy details and paste them, or take screenshots of this whole page (it scrolls), and send ' +
-        'them to whoever gave you the link, or post at github.com/joebywan/daybook/issues, so it can be fixed. ' +
-        'Reloading may help in the meantime.');
-      const row = add('div', '', { display: 'flex', gap: '12px', marginBottom: '20px' });
+      const endpoint = self.daybookStats; // set by the app's main (Main.kt), so only once the app has started
+      add('p', (endpoint ? 'Please tap Send to developer, which sends the details below and nothing else. Or tap Copy ' +
+        'details and paste them' : 'Please tap Copy details and paste them') + ', or take screenshots of this whole page ' +
+        '(it scrolls), and send them to whoever gave you the link, or post at github.com/joebywan/daybook/issues, so it ' +
+        'can be fixed. Reloading may help in the meantime.');
+      const row = add('div', '', { display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' });
       const button = (label, onclick) => {
         const b = document.createElement('button');
         b.textContent = label;
@@ -274,6 +278,34 @@
       };
       button('Reload', () => location.reload());
       if (diag || failed) button('Close', () => { box.remove(); shown = false; });
+      // The same receiver as the puzzle stats (stats/apps-script/Code.gs), as a report it already takes: no plays, the
+      // details as error rows, a throwaway install id. Sent only on this tap, never on its own.
+      if (endpoint) {
+        const send = button('Send to developer', () => {
+          send.disabled = true;
+          send.textContent = 'Sending…';
+          const at = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+          const chunks = [];
+          for (let i = 0; i < text.length && chunks.length < 5; i += 7900) chunks.push(text.slice(i, i + 7900));
+          const mq = (q) => matchMedia(q).matches;
+          const lang = /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/.test(navigator.language || '') ? navigator.language.slice(0, 35) : 'en';
+          const id = self.crypto && crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000000';
+          const report = {
+            schema: 1, install: id, app: self.daybookVersion || '0.0.0', platform: 'web', store: 'web',
+            send: {
+              language: lang, screen: innerWidth < 600 ? 'phone' : innerWidth < 900 ? 'tablet' : 'wide',
+              look: document.documentElement.dataset.look === 'classic' ? 'classic' : 'arcade',
+              dark: mq('(prefers-color-scheme: dark)'), reducedMotion: mq('(prefers-reduced-motion: reduce)'),
+              fontScale: '1.0', reminder: false, streak: 0, levels: 0, trainingPassed: 0,
+            },
+            plays: [], ui: [],
+            errors: chunks.map((c, i) => ({ at, puzzle: '', trace: 'diagnostics ' + id.slice(0, 8) + ' part ' + (i + 1) + '/' + chunks.length + '\n' + c })),
+          };
+          fetch(endpoint, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(report) })
+            .then(() => { send.textContent = 'Sent, thank you'; },
+              () => { send.disabled = false; send.textContent = "Couldn't send: try again"; });
+        });
+      }
       const copy = button('Copy details', () => {
         const done = () => { copy.textContent = 'Copied'; };
         const fallback = () => {
@@ -297,7 +329,7 @@
       started = true;
       setTimeout(() => {
         if (draws === 0) problem();
-        else if (!diag) for (const [obj, name, real] of hooks.reverse()) obj[name] = real; // drawing: stop counting
+        else if (!diag) { counting = false; for (const [obj, name, real] of hooks.reverse()) obj[name] = real; } // drawing: stop counting
       }, DRAW_MS);
     }).observe(document.body, { childList: true });
     if (diag) {

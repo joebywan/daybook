@@ -12,7 +12,9 @@ context and is not reloading), it shows a screen to screenshot or copy: device, 
 earlier crashes, wasm and WebGL capabilities, the app's canvas and context, counts of GL calls and frames, shader or
 link failures, errors and the console. An uncaught error or a console error naming an exception after the start opens
 it too. `?diag` keeps a Diagnostics button on screen to open it at any moment and keeps counting all visit; otherwise
-the GL and frame hooks come off 8 s after the start once the app draws (the console capture stays).
+the GL and frame hooks come off 8 s after the start once the app draws (the console capture stays). Once the app's `main` has run, the
+screen offers Send to developer: on that tap only, the details go to the stats receiver (`stats/apps-script/Code.gs`)
+as a report it already takes (no plays, the details split over its error rows, a throwaway install id).
 
 ### How it is put together
 

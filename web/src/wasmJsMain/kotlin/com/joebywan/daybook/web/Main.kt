@@ -15,6 +15,8 @@ import com.joebywan.daybook.data.LevelSolve
 import com.joebywan.daybook.platform.formatClock
 import com.joebywan.daybook.platform.formatDate
 import com.joebywan.daybook.platform.installCrashCapture
+import com.joebywan.daybook.platform.statsAppVersion
+import com.joebywan.daybook.stats.Stats
 import com.joebywan.daybook.ui.play.levelShareCard
 import com.joebywan.daybook.ui.play.threeShareCard
 import kotlinx.datetime.LocalDate
@@ -188,6 +190,10 @@ private fun sampleShare(id: String?, tier: Difficulty) = (id?.let(PuzzleRegistry
     shareCard(p, tier, "22 Oct", "12:04", 6, state, log, hints = 1)
 }
 
+/** What boot.js's diagnostics screen needs to offer "Send to developer": the version and the stats receiver ("" sends nothing). */
+private fun exposeForDiagnostics(version: String, endpoint: String): Unit =
+    js("{ window.daybookVersion = version; if (endpoint) window.daybookStats = endpoint; }")
+
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     // Before anything else, so an error anywhere after is kept for the next report (docs/stats-reporting.md).
@@ -197,6 +203,7 @@ fun main() {
     val day = currentDate()
     val tier = params["tier"]?.let { Difficulty.fromKey(it.uppercase()) } ?: Difficulty.STANDARD
     println("daybook: date=$day epochDay=${day.toEpochDays()}")
+    exposeForDiagnostics(statsAppVersion(), Stats.ENDPOINT)
     if ("dump" in params) dump(params, day, tier)
     // Render harness: `?finish=N` (0-3 achievements) shows the finished frame over the board; `&togo` adds the to-go line;
     // `&taught=ID` or `&needed` shows the technique line (sampleLine).
