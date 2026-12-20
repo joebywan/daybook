@@ -262,10 +262,12 @@
       };
       add('p', failed ? 'Daybook hit a problem' : draws ? 'Daybook diagnostics' : "Daybook started but couldn't draw the screen",
         { fontWeight: '600', fontSize: '17px' });
-      add('p', 'Please tap Copy details and paste them, or take screenshots of this whole page (it scrolls), and send ' +
-        'them to whoever gave you the link, or post at github.com/joebywan/daybook/issues, so it can be fixed. ' +
-        'Reloading may help in the meantime.');
-      const row = add('div', '', { display: 'flex', gap: '12px', marginBottom: '20px' });
+      const endpoint = self.daybookStats; // set by the app's main (Main.kt), so only once the app has started
+      add('p', (endpoint ? 'Please tap Send to developer, which sends the details below and nothing else. Or tap Copy ' +
+        'details and paste them' : 'Please tap Copy details and paste them') + ', or take screenshots of this whole page ' +
+        '(it scrolls), and send them to whoever gave you the link, or post at github.com/joebywan/daybook/issues, so it ' +
+        'can be fixed. Reloading may help in the meantime.');
+      const row = add('div', '', { display: 'flex', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' });
       const button = (label, onclick) => {
         const b = document.createElement('button');
         b.textContent = label;
@@ -276,6 +278,34 @@
       };
       button('Reload', () => location.reload());
       if (diag || failed) button('Close', () => { box.remove(); shown = false; });
+      // The same receiver as the puzzle stats (stats/apps-script/Code.gs), as a report it already takes: no plays, the
+      // details as error rows, a throwaway install id. Sent only on this tap, never on its own.
+      if (endpoint) {
+        const send = button('Send to developer', () => {
+          send.disabled = true;
+          send.textContent = 'Sending…';
+          const at = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+          const chunks = [];
+          for (let i = 0; i < text.length && chunks.length < 5; i += 7900) chunks.push(text.slice(i, i + 7900));
+          const mq = (q) => matchMedia(q).matches;
+          const lang = /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/.test(navigator.language || '') ? navigator.language.slice(0, 35) : 'en';
+          const id = self.crypto && crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-000000000000';
+          const report = {
+            schema: 1, install: id, app: self.daybookVersion || '0.0.0', platform: 'web', store: 'web',
+            send: {
+              language: lang, screen: innerWidth < 600 ? 'phone' : innerWidth < 900 ? 'tablet' : 'wide',
+              look: document.documentElement.dataset.look === 'classic' ? 'classic' : 'arcade',
+              dark: mq('(prefers-color-scheme: dark)'), reducedMotion: mq('(prefers-reduced-motion: reduce)'),
+              fontScale: '1.0', reminder: false, streak: 0, levels: 0, trainingPassed: 0,
+            },
+            plays: [], ui: [],
+            errors: chunks.map((c, i) => ({ at, puzzle: '', trace: 'diagnostics ' + id.slice(0, 8) + ' part ' + (i + 1) + '/' + chunks.length + '\n' + c })),
+          };
+          fetch(endpoint, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(report) })
+            .then(() => { send.textContent = 'Sent, thank you'; },
+              () => { send.disabled = false; send.textContent = "Couldn't send: try again"; });
+        });
+      }
       const copy = button('Copy details', () => {
         const done = () => { copy.textContent = 'Copied'; };
         const fallback = () => {
