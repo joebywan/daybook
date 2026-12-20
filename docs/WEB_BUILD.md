@@ -12,7 +12,7 @@ context and is not reloading), it shows a screen to screenshot or copy: device, 
 earlier crashes, wasm and WebGL capabilities, the app's canvas and context, counts of GL calls and frames, shader or
 link failures, errors and the console, and what the app itself reached (`diagMark`: main ran, composed, each symbol font,
 content shown) with two heartbeats (`diagBeat`: a coroutine timer each second, Compose's frame clock for 120 frames), which
-tell coroutines that stopped from a frame clock that stopped from content never shown, and the first 300 WebGL calls in order (arguments, and what each query returned): a frame Skia only clears white is one the app drew nothing into. An uncaught error or a console error naming an exception after the start opens
+tell coroutines that stopped from a frame clock that stopped from content never shown, and the first 300 WebGL calls in order (arguments, and what each query returned): a frame Skia only clears white is one the app drew nothing into. Past content shown it marks the density, the size the app was laid out at and a `draw` heartbeat each time Compose draws it, which tell an app that draws nothing from a draw that never reaches the canvas. An uncaught error or a console error naming an exception after the start opens
 it too. `?diag` keeps a Diagnostics button on screen to open it at any moment and keeps counting all visit; otherwise
 the GL and frame hooks come off 8 s after the start once the app draws (the console capture stays). Once the app's `main` has run, the
 screen offers Send to developer: on that tap only, the details go to the stats receiver (`stats/apps-script/Code.gs`)
