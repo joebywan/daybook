@@ -35,9 +35,11 @@ node --test
 5. **Run `setup()` once.** Choose `setup` in the function list at the top of the editor and press Run. Google asks for
    permission: Review permissions > the owner's account > Advanced > Go to Daybook analytics (unsafe) > Allow. (The
    warning is Google's for any script not verified by Google; this one is ours.) It asks for: this spreadsheet only,
-   triggers, sending email as you (the size warning), the menu, and your email address (where the warning goes).
+   triggers, sending email as you (the size warning and the error alerts), the menu, and your email address (where the warning goes).
    `setup` makes the tabs `plays`, `ui`, `sends`, `errors`, `daily` and `Dashboard`, removes the empty `Sheet1`, and adds
-   a daily trigger that runs `rollup` between 3 and 4 am Sydney time. Running it again changes nothing.
+   a daily trigger that runs `rollup` between 3 and 4 am Sydney time and an hourly one that runs `errorAlert` (an email
+   listing any `errors` rows that arrived since the last one: crash traces, and diagnostics screens a web player
+   sent). Running it again changes nothing.
 6. **Deploy the web app.** Deploy > New deployment > the gear next to "Select type" > Web app.
    - Description: `v1`
    - Execute as: **Me**
@@ -62,7 +64,7 @@ node --test
 Paste the changed files, save, then Deploy > Manage deployments > the pencil on the existing deployment > Version:
 **New version** > Deploy. The `/exec` URL stays the same. (Deploy > New deployment would make a new URL, which the
 app does not know.) A change to `rollup` alone needs no new deployment: triggers and menu items always run the saved
-code.
+code. A change that adds a trigger (as `errorAlert` did) needs `setup` run once more after saving.
 
 A new puzzle or UI event needs its id added to the lists at the top of `Code.gs` (the app's tests compare the puzzle
 list with `PuzzleRegistry`), then a new version deployed **before** the app release that sends it: until then, every

@@ -152,6 +152,7 @@ class FakeSpreadsheet {
   }
   deleteSheet(s) { this.sheets = this.sheets.filter((x) => x !== s); }
   getSheets() { return this.sheets.slice(); }
+  getUrl() { return 'https://docs.google.com/spreadsheets/d/fake'; }
 }
 
 /** Loads the scripts into a fresh context. Returns the context (the scripts' globals) and the fakes' state. */
@@ -187,7 +188,7 @@ function load() {
       newTrigger: (handler) => {
         const t = { handler, getHandlerFunction: () => handler };
         const b = {
-          timeBased: () => b, everyDays: (n) => { t.everyDays = n; return b; }, atHour: (h) => { t.hour = h; return b; },
+          timeBased: () => b, everyDays: (n) => { t.everyDays = n; return b; }, everyHours: (n) => { t.everyHours = n; return b; }, atHour: (h) => { t.hour = h; return b; },
           create: () => { state.triggers.push(t); return t; },
         };
         return b;
