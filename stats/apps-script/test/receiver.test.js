@@ -69,9 +69,11 @@ test('setup makes the tabs with the contract headers, once', () => {
   assert.deepEqual(header(ss, 'errors'), ERRORS);
   assert.equal(ss.getSheetByName('plays').getFrozenRows(), 1);
   assert.equal(ss.getSheetByName('plays').getMaxColumns(), PLAYS.length);
-  assert.equal(state.triggers.length, 1);
+  assert.equal(state.triggers.length, 2);
   assert.equal(state.triggers[0].handler, 'rollup');
   assert.equal(state.triggers[0].everyDays, 1);
+  assert.equal(state.triggers[1].handler, 'errorAlert');
+  assert.equal(state.triggers[1].everyHours, 1);
 });
 
 test('a valid report appends each row in the contract column order', () => {

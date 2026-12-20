@@ -5,6 +5,8 @@
  * doPost(e)          appends one report's rows to plays, ui, sends and errors. Anything invalid is dropped whole and
  *                    still answered "ok": a caller is never told why.
  * setup()            makes the tabs, headers, formats and the nightly trigger. Safe to run again.
+ * errorAlert()       the hourly trigger: emails the owner the error rows (crash traces, diagnostics screens) that
+ *                    arrived since its last email, if any.
  * rollup()           the nightly trigger: rebuilds `daily` and the Dashboard, and warns by email when the
  *                    spreadsheet grows past CELL_WARNING cells.
  * deleteInstall(id)  removes every row an install sent (a player's deletion request). Also on the sheet's
@@ -114,6 +116,7 @@ var MAX_INT = 1000000000;
 var CELL_WARNING = 2000000;
 var WARN_EVERY_DAYS = 7;
 var ROLLUP_HOUR = 3;
+var ALERT_LINES = 20; // errors rows an alert email lists one by one
 
 // END CONSTANTS
 // ---------------------------------------------------------------------------------------------------------------
@@ -339,6 +342,8 @@ function setup() {
 
   var hasTrigger = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'rollup'; });
   if (!hasTrigger) ScriptApp.newTrigger('rollup').timeBased().everyDays(1).atHour(ROLLUP_HOUR).create();
+  var hasAlert = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'errorAlert'; });
+  if (!hasAlert) ScriptApp.newTrigger('errorAlert').timeBased().everyHours(1).create();
 }
 
 /**
