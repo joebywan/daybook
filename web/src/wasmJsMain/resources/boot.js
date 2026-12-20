@@ -52,7 +52,7 @@
     try { loads = +(sessionStorage.getItem('daybook_loads') || 0) + 1; sessionStorage.setItem('daybook_loads', loads); } catch (e) {}
     const fail = (why) => { if (failed || diag) return; failed = why; setTimeout(() => problem(), 1500); };
     const clip = (x, n) => { try { return String(x).slice(0, n || 400); } catch (e) { return '?'; } };
-    const note = (what) => keep(seen, ms() + 'ms ' + clip(what || 'unknown', 600));
+    const note = (what) => keep(seen, ms() + 'ms ' + clip(what || 'unknown', 6000));
     const mark = (name) => { if (!(name in marks)) marks[name] = ms(); };
     addEventListener('error', e => {
       note('error: ' + ((e.error && e.error.stack) || e.message || (e.target && e.target.src ? 'failed to load ' + e.target.src : 'unknown')));
@@ -68,16 +68,18 @@
       const real = console[level];
       if (!real) continue;
       console[level] = function (...args) {
-        const text = clip(args.map(a => (a && a.stack) || a).join(' '), 600);
+        const text = clip(args.map(a => (a && a.stack) || a).join(' '), 3000);
         keep(logs, ms() + 'ms ' + level + ': ' + text);
         if (started && level === 'error' && /exception|error/i.test(text)) fail('console');
         return real.apply(this, args);
       };
     }
-    const raf = self.requestAnimationFrame;
-    hook(self, 'requestAnimationFrame', function (f) {
-      return raf.call(this, t => { if (!frames++) mark('first frame'); lastFrame = ms(); return f(t); });
-    });
+    // The page's frames, counted by a loop of our own. Never wrap requestAnimationFrame: the app's coroutine dispatcher
+    // and frame clock run through it, and with it wrapped WebKit hit "Fatal exception in coroutines machinery" (CI's
+    // parity pages, and the iPad).
+    let counting = true;
+    const tick = () => { if (!frames++) mark('first frame'); lastFrame = ms(); if (counting || diag) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
     for (const ev of ['resize', 'pageshow', 'pagehide', 'visibilitychange', 'focus', 'blur', 'orientationchange']) {
       addEventListener(ev, () => { counts['event ' + ev] = (counts['event ' + ev] || 0) + 1; }, true);
     }
@@ -190,7 +192,7 @@
       out.push('Storage ' + store);
       try {
         const crashes = JSON.parse(localStorage.getItem('daybook_crashes') || '[]');
-        for (const c of crashes.slice(-3)) out.push('Earlier crash ' + new Date(c.at).toISOString() + ' ' + c.puzzle + ': ' + clip(c.trace, 400));
+        for (const c of crashes.slice(-3)) out.push('Earlier crash ' + new Date(c.at).toISOString() + ' ' + c.puzzle + ': ' + clip(c.trace, 3000));
       } catch (e) {}
       const t = performance.getEntriesByType('navigation')[0];
       if (t) out.push('Load: ' + t.type + ', response ' + Math.round(t.responseEnd) + 'ms, dom ' + Math.round(t.domContentLoadedEventEnd) +
@@ -232,7 +234,7 @@
       const lines = [];
       const add = (...xs) => { for (const x of xs) try { lines.push(...[].concat(typeof x === 'function' ? x() : x)); } catch (e) { lines.push('(' + e + ')'); } };
       add(new Date().toISOString() + ' ' + location.href, navigator.userAgent, pageInfo, wasmInfo, glInfo, contextInfo);
-      add('Draw calls ' + draws + ', frames ' + frames + ', last draw ' + lastDraw + 'ms, last frame ' + lastFrame + 'ms, now ' +
+      add('Draw calls ' + draws + ', page frames ' + frames + ', last draw ' + lastDraw + 'ms, last frame ' + lastFrame + 'ms, now ' +
         ms() + 'ms' + (started && !diag ? ' (counting stops 8 s after the start)' : '') + ', loads in this tab ' + loads +
         (failed ? ', opened by ' + failed : ''), 'Timeline ' + JSON.stringify(marks));
       add('Counts ' + JSON.stringify(counts));
@@ -297,7 +299,7 @@
       started = true;
       setTimeout(() => {
         if (draws === 0) problem();
-        else if (!diag) for (const [obj, name, real] of hooks.reverse()) obj[name] = real; // drawing: stop counting
+        else if (!diag) { counting = false; for (const [obj, name, real] of hooks.reverse()) obj[name] = real; } // drawing: stop counting
       }, DRAW_MS);
     }).observe(document.body, { childList: true });
     if (diag) {
