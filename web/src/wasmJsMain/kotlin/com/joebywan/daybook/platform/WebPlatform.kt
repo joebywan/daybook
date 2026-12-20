@@ -3,6 +3,10 @@ package com.joebywan.daybook.platform
 import com.joebywan.daybook.ui.card
 import com.joebywan.daybook.ui.CardText
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -464,7 +468,17 @@ fun WithSymbolFonts(content: @Composable () -> Unit) {
     // stopped, a frame clock that stopped, or content never shown; these tell them apart.
     LaunchedEffect(Unit) { while (true) { diagBeat("timer"); delay(1000) } }
     LaunchedEffect(Unit) { repeat(120) { withFrameNanos { }; diagBeat("frame") } }
-    if (ready) { diagMark("content shown"); content() }
+    if (ready) {
+        diagMark("content shown")
+        // Whether Compose lays out and draws the app, and at what size: an iPad whose Skia only ever clears white
+        // composes and shows the content, so this tells an empty draw from one that never reaches the canvas.
+        val density = LocalDensity.current
+        diagMark("density ${density.density} font ${density.fontScale}")
+        Box(Modifier.fillMaxSize().onSizeChanged { diagMark("laid out ${it.width}x${it.height}") }.drawWithContent {
+            diagBeat("draw")
+            drawContent()
+        }) { content() }
+    }
 }
 
 /** A first-time mark for boot.js's diagnostics screen (`window.daybookMarks`, ms since the page began). Costs nothing else. */

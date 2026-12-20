@@ -254,7 +254,7 @@
         const marks = Object.keys(m).sort((x, y) => m[x] - m[y]).map(k => k + ' ' + rel(m[k]));
         const beats = Object.keys(b).map(k => k + ' ' + b[k].n + ' (last ' + rel(b[k].last) + 'ms)');
         return ['App reached: ' + (marks.length ? marks.join(', ') : 'nothing'),
-          'App heartbeats: ' + (beats.length ? beats.join(', ') : 'none') + ' (timer each second; frame for the first 120 frames)'];
+          'App heartbeats: ' + (beats.length ? beats.join(', ') : 'none') + ' (timer each second; frame for the first 120 frames; draw each time Compose draws the app)'];
       });
       add('Counts ' + JSON.stringify(counts));
       if (glErrors.length) add('GL errors ' + glErrors.join(', '));
