@@ -1,5 +1,6 @@
 package com.joebywan.daybook.puzzles
 
+import com.joebywan.daybook.ui.dashes
 import com.joebywan.daybook.ui.theme.vivid
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -704,7 +705,7 @@ object Dominoes : PuzzleType {
             } else {
                 drawRoundRect(
                     paint.line, body.topLeft, body.size, CornerRadius(t * 0.16f),
-                    style = Stroke(maxOf(1f, t * 0.05f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(t * 0.18f, t * 0.14f))),
+                    style = Stroke(maxOf(1f, t * 0.05f), pathEffect = dashes(t * 0.18f, t * 0.14f)),
                 )
             }
             if (lit) {

@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
@@ -21,6 +22,25 @@ import com.joebywan.daybook.core.BoardHighlight
  * reads as structure rather than a black (or, dark, a white) bar over the colours. One colour, so the boards agree.
  */
 val ColorScheme.wall: Color get() = onSurfaceVariant.copy(alpha = 0.7f)
+
+/**
+ * A dash pattern, or none (a solid line) where Skia will not make one. On the web Skia refuses a pattern whose lengths are
+ * not positive and the wrapper throws, on every frame: an iPad on iPadOS 27.2 was left with a blank page after Start, the
+ * throw in the Cage Sudoku tile's dashes (cause of the bad lengths not yet seen). Android takes the same pattern silently.
+ * Every dashed line goes through this, never `PathEffect.dashPathEffect` directly. The first refusal is printed once, so
+ * the web's diagnostics screen (`boot.js`) shows the lengths.
+ */
+fun dashes(on: Float, off: Float, phase: Float = 0f): PathEffect? {
+    val ok = on > 0f && off > 0f && on.isFinite() && off.isFinite() && phase.isFinite()
+    val effect = if (ok) runCatching { PathEffect.dashPathEffect(floatArrayOf(on, off), phase) }.getOrNull() else null
+    if (effect == null && !dashRefused) {
+        dashRefused = true
+        println("daybook: dashes refused on=$on off=$off phase=$phase")
+    }
+    return effect
+}
+
+private var dashRefused = false
 
 /** A box a gesture reads the latest board through: plain, not state, so writing it recomposes nothing. */
 internal class Cell<T>(var v: T)

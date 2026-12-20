@@ -65,7 +65,7 @@ fun DrawScope.drawLineChips(
             val inset = u * 0.07f
             drawRoundRect(
                 arcade?.errorInk ?: BoardHues.onFill(scheme.error), topLeft + Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
-                CornerRadius(u * 0.12f), style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 2f, w * 1.5f))),
+                CornerRadius(u * 0.12f), style = Stroke(w, pathEffect = dashes(w * 2f, w * 1.5f)),
             )
         }
         if (lit && named) {
