@@ -198,7 +198,7 @@
       if (t) out.push('Load: ' + t.type + ', response ' + Math.round(t.responseEnd) + 'ms, dom ' + Math.round(t.domContentLoadedEventEnd) +
         'ms, loaded ' + Math.round(t.loadEventEnd) + 'ms, now ' + Math.round(performance.now()) + 'ms');
       for (const r of performance.getEntriesByType('resource')) {
-        if (!/\.(wasm|m?js)$/.test(r.name)) continue;
+        if (!/\.(wasm|m?js|ttf)$/.test(r.name)) continue;
         out.push('  ' + r.name.split('/').pop() + ' ' + Math.round(r.duration) + 'ms, ' + Math.round((r.transferSize || 0) / 1024) +
           '/' + Math.round((r.decodedBodySize || 0) / 1024) + 'KB' + (r.responseStatus ? ', ' + r.responseStatus : '') +
           (r.workerStart ? ', via sw' : ''));
@@ -237,6 +237,15 @@
       add('Draw calls ' + draws + ', page frames ' + frames + ', last draw ' + lastDraw + 'ms, last frame ' + lastFrame + 'ms, now ' +
         ms() + 'ms' + (started && !diag ? ' (counting stops 8 s after the start)' : '') + ', loads in this tab ' + loads +
         (failed ? ', opened by ' + failed : ''), 'Timeline ' + JSON.stringify(marks));
+      // What the app itself got to (Main.kt, WebApp.kt, WithSymbolFonts), in ms from this page's start like the Timeline.
+      add(() => {
+        const rel = (t) => Math.round(t - t0);
+        const m = self.daybookMarks || {}, b = self.daybookBeats || {};
+        const marks = Object.keys(m).sort((x, y) => m[x] - m[y]).map(k => k + ' ' + rel(m[k]));
+        const beats = Object.keys(b).map(k => k + ' ' + b[k].n + ' (last ' + rel(b[k].last) + 'ms)');
+        return ['App reached: ' + (marks.length ? marks.join(', ') : 'nothing'),
+          'App heartbeats: ' + (beats.length ? beats.join(', ') : 'none') + ' (timer each second; frame for the first 120 frames)'];
+      });
       add('Counts ' + JSON.stringify(counts));
       if (glErrors.length) add('GL errors ' + glErrors.join(', '));
       add(seen.length ? ['Errors:', ...seen] : 'No errors caught');

@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -446,17 +447,33 @@ fun WithSymbolFonts(content: @Composable () -> Unit) {
     ).map { it.value }
     val resolver = LocalFontFamilyResolver.current
     var ready by remember { mutableStateOf(false) }
+    diagMark("symbol fonts composed")
+    fonts.forEachIndexed { i, f -> if (f != null) diagMark("symbol font $i loaded") }
     // Restarts as each font arrives, preloading whichever have (again: the resolver caches them).
     LaunchedEffect(resolver, fonts) {
+        diagMark("fonts effect ran")
         fonts.filterNotNull().forEach { resolver.preload(FontFamily(it)) }
-        if (fonts.all { it != null }) ready = true
+        if (fonts.all { it != null }) { diagMark("symbol fonts ready"); ready = true }
     }
     LaunchedEffect(Unit) {
         delay(SYMBOL_FONTS_WAIT_MS)
+        if (!ready) diagMark("symbol fonts timed out")
         ready = true
     }
-    if (ready) content()
+    // Heartbeats for boot.js's diagnostics screen: a blank screen with no error (iPadOS 27.2) could be coroutines that
+    // stopped, a frame clock that stopped, or content never shown; these tell them apart.
+    LaunchedEffect(Unit) { while (true) { diagBeat("timer"); delay(1000) } }
+    LaunchedEffect(Unit) { repeat(120) { withFrameNanos { }; diagBeat("frame") } }
+    if (ready) { diagMark("content shown"); content() }
 }
+
+/** A first-time mark for boot.js's diagnostics screen (`window.daybookMarks`, ms since the page began). Costs nothing else. */
+fun diagMark(name: String): Unit =
+    js("{ const m = window.daybookMarks || (window.daybookMarks = {}); if (!(name in m)) m[name] = Math.round(performance.now()); }")
+
+/** Counts a heartbeat for the diagnostics screen (`window.daybookBeats[kind]`: how many, and when the last was). */
+private fun diagBeat(kind: String): Unit =
+    js("{ const b = window.daybookBeats || (window.daybookBeats = {}); const x = b[kind] || (b[kind] = { n: 0, last: 0 }); x.n++; x.last = Math.round(performance.now()); }")
 
 /** How long [WithSymbolFonts] waits for a font before showing the app without it. */
 private const val SYMBOL_FONTS_WAIT_MS = 2500L
