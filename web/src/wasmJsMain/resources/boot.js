@@ -32,46 +32,203 @@
   ]);
 
   // The app removes the loading note once it has started, so a failure after that used to leave an empty page (seen on
-  // iOS 27.2.1, WasmGC and all, cause unknown). Everything is drawn through WebGL, so no draw call within DRAW_MS of the
-  // start, or the context lost while the app is not reloading for it, means nothing is on screen: say so, with what the
-  // page saw, for the player to screenshot and send.
+  // iPadOS 27.2, WasmGC and WebGL2 both there, no error, no draw call; cause unknown). Everything is drawn through WebGL,
+  // so no draw call within DRAW_MS of the start, or the context lost while the app is not reloading for it, means nothing
+  // is on screen: say so, with everything the page saw, for the player to screenshot or copy and send. A round trip to
+  // a player takes an hour, so this dumps far more than seems needed. `?diag` shows it on a working device too, to
+  // compare.
   function watchFirstDraw() {
     const DRAW_MS = 8000;
-    const seen = [];
-    let draws = 0, shown = false;
-    const note = (what) => { if (seen.length < 6) seen.push(String(what || 'unknown').slice(0, 300)); };
-    addEventListener('error', e => note((e.error && e.error.stack) || e.message));
-    addEventListener('unhandledrejection', e => note((e.reason && e.reason.stack) || e.reason));
+    const diag = /[?&]diag\b/.test(location.search);
+    const t0 = performance.now();
+    const ms = () => Math.round(performance.now() - t0);
+    const seen = [], logs = [], counts = {}, marks = {}, hooks = [];
+    const hook = (obj, name, fn) => { hooks.push([obj, name, obj[name]]); obj[name] = fn; };
+    let draws = 0, frames = 0, shown = false;
+    const clip = (x, n) => { try { return String(x).slice(0, n || 400); } catch (e) { return '?'; } };
+    const note = (what) => { if (seen.length < 12) seen.push(ms() + 'ms ' + clip(what || 'unknown', 600)); };
+    const mark = (name) => { if (!(name in marks)) marks[name] = ms(); };
+    addEventListener('error', e => note('error: ' + ((e.error && e.error.stack) || e.message ||
+      (e.target && e.target.src ? 'failed to load ' + e.target.src : 'unknown'))), true);
+    addEventListener('unhandledrejection', e => note('rejection: ' + ((e.reason && e.reason.stack) || e.reason)));
+    // Kotlin prints an exception a coroutine swallowed through console.error: no error event ever sees it.
+    for (const level of ['error', 'warn', 'log', 'info', 'debug']) {
+      const real = console[level];
+      if (!real) continue;
+      hook(console, level, function (...args) {
+        if (logs.length < 25) logs.push(ms() + 'ms ' + level + ': ' + clip(args.map(a => (a && a.stack) || a).join(' '), 300));
+        return real.apply(this, args);
+      });
+    }
+    const raf = self.requestAnimationFrame;
+    hook(self, 'requestAnimationFrame', function (f) {
+      return raf.call(this, t => { if (!frames++) mark('first frame'); return f(t); });
+    });
+    for (const ev of ['resize', 'pageshow', 'pagehide', 'visibilitychange', 'focus', 'blur', 'orientationchange']) {
+      addEventListener(ev, () => { counts['event ' + ev] = (counts['event ' + ev] || 0) + 1; }, true);
+    }
+    const count = (name) => { counts[name] = (counts[name] || 0) + 1; };
+    const glErrors = [];
     for (const gl of [self.WebGL2RenderingContext, self.WebGLRenderingContext]) {
       if (!gl) continue;
-      for (const name of ['drawArrays', 'drawElements']) {
-        const real = gl.prototype[name];
-        gl.prototype[name] = function (...args) { draws++; return real.apply(this, args); };
+      const P = gl.prototype;
+      const wrap = (name, after) => {
+        const real = P[name];
+        if (!real) return;
+        hook(P, name, function (...args) {
+          count(name);
+          const out = real.apply(this, args);
+          if (after) try { after.call(this, out, args); } catch (e) {}
+          return out;
+        });
+      };
+      for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+        wrap(name, () => { if (!draws++) mark('first draw'); });
       }
+      for (const name of ['clear', 'flush', 'finish', 'viewport', 'bindFramebuffer', 'useProgram', 'texImage2D',
+        'texSubImage2D', 'texStorage2D', 'createTexture', 'createFramebuffer', 'readPixels', 'blitFramebuffer']) wrap(name);
+      wrap('compileShader', function (_, [sh]) {
+        if (!this.getShaderParameter(sh, this.COMPILE_STATUS) && !this.isContextLost()) {
+          count('shader failed');
+          note('shader compile failed: ' + this.getShaderInfoLog(sh) + ' | source: ' +
+            clip((this.getShaderSource(sh) || '').replace(/\s+/g, ' '), 300));
+        }
+      });
+      wrap('linkProgram', function (_, [pr]) {
+        if (!this.getProgramParameter(pr, this.LINK_STATUS) && !this.isContextLost()) {
+          count('link failed');
+          note('program link failed: ' + this.getProgramInfoLog(pr));
+        }
+      });
+      wrap('checkFramebufferStatus', function (st) {
+        if (st !== this.FRAMEBUFFER_COMPLETE) { count('framebuffer incomplete'); note('framebuffer status 0x' + st.toString(16)); }
+      });
+      wrap('getError', function (err) { if (err && glErrors.length < 8) glErrors.push(ms() + 'ms 0x' + err.toString(16)); });
     }
+    const contexts = [];
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
       const context = getContext.call(this, type, ...rest);
-      if (/webgl/.test(type) && !context) note(type + ': no context');
-      if (/webgl/.test(type) && context && !this.daybookWatched) {
+      if (!/webgl/.test(type)) return context;
+      count('getContext ' + type + (context ? '' : ' refused'));
+      if (!context) note(type + ': no context, asked ' + clip(JSON.stringify(rest[0] || {}), 200));
+      if (context && !this.daybookWatched) {
         this.daybookWatched = true;
+        mark('context ' + type);
+        if (contexts.length < 4) contexts.push({ canvas: this, type, context, asked: rest[0] });
+        this.addEventListener('webglcontextcreationerror', e => note('context creation error: ' + e.statusMessage));
+        this.addEventListener('webglcontextrestored', () => note('WebGL context restored'));
         // Main.kt reloads on a lost context unless it did so within 10 s; still here after that, the page is dead.
         this.addEventListener('webglcontextlost', () => { note('WebGL context lost'); setTimeout(() => problem(), 3000); });
       }
       return context;
     };
     const glInfo = () => {
+      const out = [];
+      for (const type of ['webgl2', 'webgl']) {
+        try {
+          const gl = getContext.call(document.createElement('canvas'), type);
+          if (!gl) { out.push(type + ': none'); continue; }
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          const p = (k) => { try { const v = gl.getParameter(k); return v && v.length !== undefined && typeof v !== 'string' ? Array.from(v).join('x') : v; } catch (e) { return '?'; } };
+          out.push(type + ': ' + (ext ? p(ext.UNMASKED_VENDOR_WEBGL) + ' / ' + p(ext.UNMASKED_RENDERER_WEBGL) : p(gl.RENDERER)) +
+            ' | ' + p(gl.VERSION) + ' | ' + p(gl.SHADING_LANGUAGE_VERSION));
+          if (type === 'webgl2') {
+            out.push('  max texture ' + p(gl.MAX_TEXTURE_SIZE) + ', renderbuffer ' + p(gl.MAX_RENDERBUFFER_SIZE) +
+              ', viewport ' + p(gl.MAX_VIEWPORT_DIMS) + ', samples ' + p(gl.MAX_SAMPLES) + ', attribs ' +
+              p(gl.MAX_VERTEX_ATTRIBS) + ', tex units ' + p(gl.MAX_TEXTURE_IMAGE_UNITS) + ', frag uniforms ' +
+              p(gl.MAX_FRAGMENT_UNIFORM_VECTORS));
+            const exts = gl.getSupportedExtensions() || [];
+            out.push('  extensions (' + exts.length + '): ' + exts.map(e => e.replace(/^(WEBGL|EXT|OES|KHR)_/, '')).join(' '));
+          }
+          const lose = gl.getExtension('WEBGL_lose_context');
+          if (lose) lose.loseContext();
+        } catch (e) { out.push(type + ': ' + e); }
+      }
+      return out;
+    };
+    const wasmInfo = () => {
+      const v = (bytes) => { try { return WebAssembly.validate(new Uint8Array(bytes)) ? 'y' : 'n'; } catch (e) { return 'err'; } };
+      const head = [0, 97, 115, 109, 1, 0, 0, 0];
+      return 'Wasm: gc y, JSTag ' + (WebAssembly.JSTag ? 'y' : 'n') + ', Tag ' + (WebAssembly.Tag ? 'y' : 'n') +
+        ', Exception ' + (WebAssembly.Exception ? 'y' : 'n') + ', Suspending ' + (WebAssembly.Suspending ? 'y' : 'n') +
+        ', simd ' + v([...head, 1, 5, 1, 96, 0, 1, 123]) + // (func (result v128))
+        ', threads/SAB ' + (typeof SharedArrayBuffer) + ', streaming ' + (typeof WebAssembly.instantiateStreaming);
+    };
+    const pageInfo = () => {
+      const out = [];
+      const nav = navigator, vv = self.visualViewport;
+      out.push('Platform ' + nav.platform + ', vendor ' + nav.vendor + ', touch ' + nav.maxTouchPoints + ', cores ' +
+        nav.hardwareConcurrency + ', memory ' + (nav.deviceMemory || '?') + ', lang ' + nav.language + ', online ' + nav.onLine);
+      out.push('Screen ' + screen.width + 'x' + screen.height + ' @' + devicePixelRatio + ', window ' + innerWidth + 'x' +
+        innerHeight + ', outer ' + outerWidth + 'x' + outerHeight + (vv ? ', visual ' + Math.round(vv.width) + 'x' +
+        Math.round(vv.height) + ' scale ' + vv.scale : '') + ', orientation ' + ((screen.orientation || {}).type || self.orientation));
+      const mq = (q) => matchMedia(q).matches ? 'y' : 'n';
+      out.push('Dark ' + mq('(prefers-color-scheme: dark)') + ', reduced motion ' + mq('(prefers-reduced-motion: reduce)') +
+        ', standalone ' + mq('(display-mode: standalone)') + ', contrast ' + mq('(prefers-contrast: more)') +
+        ', hover ' + mq('(hover: hover)') + ', visible ' + document.visibilityState + ', focus ' + document.hasFocus());
+      out.push('Secure ' + isSecureContext + ', isolated ' + self.crossOriginIsolated + ', cookies ' + nav.cookieEnabled +
+        ', html ' + clip(JSON.stringify(Object.assign({}, document.documentElement.dataset)), 120));
+      let store = 'local ';
+      try { localStorage.setItem('daybook_probe', '1'); localStorage.removeItem('daybook_probe'); store += 'ok, ' + localStorage.length + ' keys'; } catch (e) { store += clip(e, 80); }
+      try { store += ', session ' + (sessionStorage.getItem('daybook_gl_reload') ? 'gl reload at ' + sessionStorage.getItem('daybook_gl_reload') : 'ok'); } catch (e) { store += ', session ' + clip(e, 80); }
+      store += ', indexedDB ' + (typeof indexedDB) + ', sw ' + (nav.serviceWorker ? (nav.serviceWorker.controller ? 'controlling ' + nav.serviceWorker.controller.state : 'not controlling') : 'none');
+      out.push('Storage ' + store);
       try {
-        const gl = getContext.call(document.createElement('canvas'), 'webgl2');
-        if (!gl) return 'WebGL2: none';
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        return 'WebGL2: ' + (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) +
-          ', max texture ' + gl.getParameter(gl.MAX_TEXTURE_SIZE);
-      } catch (e) { return 'WebGL2: ' + e; }
+        const crashes = JSON.parse(localStorage.getItem('daybook_crashes') || '[]');
+        for (const c of crashes.slice(-3)) out.push('Earlier crash ' + new Date(c.at).toISOString() + ' ' + c.puzzle + ': ' + clip(c.trace, 400));
+      } catch (e) {}
+      const t = performance.getEntriesByType('navigation')[0];
+      if (t) out.push('Load: ' + t.type + ', response ' + Math.round(t.responseEnd) + 'ms, dom ' + Math.round(t.domContentLoadedEventEnd) +
+        'ms, loaded ' + Math.round(t.loadEventEnd) + 'ms, now ' + Math.round(performance.now()) + 'ms');
+      for (const r of performance.getEntriesByType('resource')) {
+        if (!/\.(wasm|m?js)$/.test(r.name)) continue;
+        out.push('  ' + r.name.split('/').pop() + ' ' + Math.round(r.duration) + 'ms, ' + Math.round((r.transferSize || 0) / 1024) +
+          '/' + Math.round((r.decodedBodySize || 0) / 1024) + 'KB' + (r.responseStatus ? ', ' + r.responseStatus : '') +
+          (r.workerStart ? ', via sw' : ''));
+      }
+      if (document.fonts) out.push('Fonts ' + document.fonts.status + ', ' + document.fonts.size + ' faces');
+      const app = document.getElementById('app');
+      const rect = (el) => { const r = el.getBoundingClientRect(); return Math.round(r.x) + ',' + Math.round(r.y) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height); };
+      if (app) {
+        const cs = getComputedStyle(app);
+        out.push('#app ' + rect(app) + ', display ' + cs.display + ', visibility ' + cs.visibility + ', opacity ' + cs.opacity +
+          ', children ' + Array.from(app.children).map(c => c.tagName.toLowerCase() + (c.shadowRoot ? '(shadow)' : '')).join(' '));
+      }
+      const canvases = [...document.querySelectorAll('canvas')];
+      for (const c of [...document.querySelectorAll('*')]) if (c.shadowRoot) canvases.push(...c.shadowRoot.querySelectorAll('canvas'));
+      out.push('Canvases in page: ' + canvases.length);
+      const at = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+      out.push('At the centre: ' + (at ? at.tagName.toLowerCase() + (at.id ? '#' + at.id : '') : 'nothing'));
+      return out;
+    };
+    const contextInfo = () => contexts.map(({ canvas: c, type, context: gl, asked }) => {
+      let s = 'App canvas ' + type + ' ' + c.width + 'x' + c.height + ', shown ' + c.clientWidth + 'x' + c.clientHeight +
+        (c.isConnected ? '' : ', not in page') + ', buffer ' + gl.drawingBufferWidth + 'x' + gl.drawingBufferHeight +
+        (gl.isContextLost() ? ', LOST' : '') + ', display ' + getComputedStyle(c).display + ', visibility ' +
+        getComputedStyle(c).visibility;
+      try { s += '\n  asked ' + JSON.stringify(asked || {}) + '\n  got ' + JSON.stringify(gl.getContextAttributes()); } catch (e) {}
+      try {
+        const err = gl.getError();
+        if (err) s += '\n  getError now 0x' + err.toString(16);
+      } catch (e) {}
+      return s;
+    });
+    const report = () => {
+      const lines = [];
+      const add = (...xs) => { for (const x of xs) try { lines.push(...[].concat(typeof x === 'function' ? x() : x)); } catch (e) { lines.push('(' + e + ')'); } };
+      add(new Date().toISOString() + ' ' + location.href, navigator.userAgent, pageInfo, wasmInfo, glInfo, contextInfo);
+      add('Draw calls ' + draws + ', frames ' + frames + ', timeline ' + JSON.stringify(marks));
+      add('Counts ' + JSON.stringify(counts));
+      if (glErrors.length) add('GL errors ' + glErrors.join(', '));
+      add(seen.length ? ['Errors:', ...seen] : 'No errors caught');
+      add(logs.length ? ['Console:', ...logs] : 'Console empty');
+      return lines.join('\n');
     };
     const problem = () => {
       if (shown) return;
       shown = true;
+      const text = report();
       const box = document.createElement('div');
       Object.assign(box.style, {
         position: 'fixed', inset: '0', zIndex: '10', overflow: 'auto', background: 'var(--bg)', color: 'var(--fg)',
@@ -85,26 +242,48 @@
         box.appendChild(el);
         return el;
       };
-      add('p', "Daybook started but couldn't draw the screen", { fontWeight: '600', fontSize: '17px' });
-      add('p', 'Please take a screenshot of this page and send it to whoever gave you the link, or post it at ' +
-        'github.com/joebywan/daybook/issues, so it can be fixed. Reloading may help in the meantime.');
-      const reload = add('button', 'Reload', { font: 'inherit', padding: '8px 20px', marginBottom: '20px' });
-      reload.onclick = () => location.reload();
-      add('pre', [
-        navigator.userAgent,
-        'Screen ' + screen.width + 'x' + screen.height + ' @' + devicePixelRatio + ', window ' + innerWidth + 'x' + innerHeight,
-        glInfo(),
-        'Draw calls: ' + draws,
-        ...(seen.length ? seen : ['No errors caught']),
-      ].join('\n'), { font: '12px ui-monospace, Menlo, monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-word' });
+      add('p', draws ? 'Daybook diagnostics' : "Daybook started but couldn't draw the screen", { fontWeight: '600', fontSize: '17px' });
+      add('p', 'Please tap Copy details and paste them, or take screenshots of this whole page (it scrolls), and send ' +
+        'them to whoever gave you the link, or post at github.com/joebywan/daybook/issues, so it can be fixed. ' +
+        'Reloading may help in the meantime.');
+      const row = add('div', '', { display: 'flex', gap: '12px', marginBottom: '20px' });
+      const button = (label, onclick) => {
+        const b = document.createElement('button');
+        b.textContent = label;
+        Object.assign(b.style, { font: 'inherit', padding: '8px 20px' });
+        b.onclick = onclick;
+        row.appendChild(b);
+        return b;
+      };
+      button('Reload', () => location.reload());
+      if (diag) button('Close', () => box.remove());
+      const copy = button('Copy details', () => {
+        const done = () => { copy.textContent = 'Copied'; };
+        const fallback = () => {
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          try { document.execCommand('copy'); done(); } catch (e) { copy.textContent = 'Selected: copy it'; }
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+      });
+      const pre = add('pre', text, { font: '11px ui-monospace, Menlo, monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxWidth: 'none' });
       document.body.appendChild(box);
     };
     // The app's start is the loading note going away.
     new MutationObserver((_, watcher) => {
       if (document.getElementById('loading')) return;
       watcher.disconnect();
-      setTimeout(() => { if (draws === 0) problem(); }, DRAW_MS);
+      mark('started');
+      setTimeout(() => {
+        if (draws === 0 || diag) problem();
+        else for (const [obj, name, real] of hooks.reverse()) obj[name] = real; // drawing: stop counting
+      }, DRAW_MS);
     }).observe(document.body, { childList: true });
+    // Never started at all, with no error to say why: show what there is.
+    setTimeout(() => { if (document.getElementById('loading') && !document.querySelector('#loading p')) problem(); }, 60000);
   }
 
   // (module (type (struct (field i8)))): valid only where WasmGC is.
