@@ -84,7 +84,12 @@
       addEventListener(ev, () => { counts['event ' + ev] = (counts['event ' + ev] || 0) + 1; }, true);
     }
     const count = (name) => { counts[name] = (counts[name] || 0) + 1; };
-    const glErrors = [];
+    const glErrors = [], glCalls = [];
+    // Every GL call in order, its arguments and what a query returned, until 300: where Skia's start-up goes another way.
+    const brief = (v) => typeof v === 'number' ? (v > 255 ? '0x' + v.toString(16) : String(v)) :
+      typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.slice(0, 40) + '…' : v) :
+      v == null ? String(v) : typeof v === 'boolean' ? (v ? 'T' : 'F') :
+      ArrayBuffer.isView(v) ? (v.constructor.name.replace('Array', '') + '[' + v.length + ']') : (v.constructor && v.constructor.name) || typeof v;
     for (const gl of [self.WebGL2RenderingContext, self.WebGLRenderingContext]) {
       if (!gl) continue;
       const P = gl.prototype;
@@ -94,6 +99,7 @@
         hook(P, name, function (...args) {
           count(name);
           const out = real.apply(this, args);
+          if (glCalls.length < 300) glCalls.push(name + '(' + args.map(brief).join(',') + ')' + (/^(get|is|check|create)/.test(name) ? '=' + brief(out) : ''));
           if (after) try { after.call(this, out, args); } catch (e) {}
           return out;
         });
@@ -120,6 +126,10 @@
         if (st !== this.FRAMEBUFFER_COMPLETE) { count('framebuffer incomplete'); note('framebuffer status 0x' + st.toString(16)); }
       });
       wrap('getError', function (err) { if (err && glErrors.length < 8) glErrors.push(ms() + 'ms 0x' + err.toString(16)); });
+      for (const name of Object.getOwnPropertyNames(P)) {
+        const d = Object.getOwnPropertyDescriptor(P, name);
+        if (d && typeof d.value === 'function' && name !== 'constructor' && !hooks.some(h => h[0] === P && h[1] === name)) wrap(name);
+      }
     }
     const contexts = [];
     const getContext = HTMLCanvasElement.prototype.getContext;
@@ -248,6 +258,7 @@
       });
       add('Counts ' + JSON.stringify(counts));
       if (glErrors.length) add('GL errors ' + glErrors.join(', '));
+      add('GL calls (first 300): ' + (glCalls.length ? glCalls.join(' ') : 'none'));
       add(seen.length ? ['Errors:', ...seen] : 'No errors caught');
       add(logs.length ? ['Console:', ...logs] : 'Console empty');
       return lines.join('\n');
