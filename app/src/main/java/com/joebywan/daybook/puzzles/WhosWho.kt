@@ -1,5 +1,6 @@
 package com.joebywan.daybook.puzzles
 
+import com.joebywan.daybook.ui.dashes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -654,8 +655,8 @@ object WhosWho : PuzzleType {
             // The alpha comes first: a layer only fades what is drawn after it, so behind `drawBehind` the lines popped.
             val edges = { skipping: Boolean ->
                 Modifier.fillMaxSize().alpha(1f - t).drawBehind {
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                    val dot = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 5.dp.toPx()))
+                    val dash = dashes(5.dp.toPx(), 4.dp.toPx())
+                    val dot = dashes(1.dp.toPx(), 5.dp.toPx())
                     for (a in 0 until s.size) for (c in a + 1 until s.size) {
                         val gap = c / n - a / n
                         if (gap == 0 || (gap > 1) != skipping) continue
@@ -876,7 +877,7 @@ object WhosWho : PuzzleType {
                 drawLine(scheme.onSurface, at(1, 1), at(2, 0), u * 0.12f, StrokeCap.Round)
                 drawLine(
                     scheme.error, at(0, 2), at(1, 0), u * 0.08f, StrokeCap.Round,
-                    PathEffect.dashPathEffect(floatArrayOf(u * 0.3f, u * 0.25f)),
+                    dashes(u * 0.3f, u * 0.25f),
                 )
                 for (c in 0..2) for (r in 0..2) {
                     drawCircle(BoardHues.fill(HUES[c], dark), u * 0.62f, at(c, r))

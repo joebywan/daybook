@@ -1,5 +1,6 @@
 package com.joebywan.daybook.puzzles
 
+import com.joebywan.daybook.ui.dashes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -302,7 +303,7 @@ object Cages : PuzzleType {
 
     /** Arcade's dashed outlines (issue #499): thin, each cage's in its own [ink], no halo (see [cageOutline]). */
     internal fun DrawScope.drawCages(cageOf: List<Int>, n: Int, cell: Float, ink: (Int) -> Color, stroke: Float, inset: Float, dash: Float) {
-        val effect = PathEffect.dashPathEffect(floatArrayOf(cell * dash, cell * dash))
+        val effect = dashes(cell * dash, cell * dash)
         for (g in cageOutline(cageOf, n, inset)) {
             drawLine(ink(g.cage), Offset(g.x0 * cell, g.y0 * cell), Offset(g.x1 * cell, g.y1 * cell), strokeWidth = stroke, pathEffect = effect)
         }
@@ -310,7 +311,7 @@ object Cages : PuzzleType {
 
     /** Dashed outlines for the cages of an [n] x [n] grid of [cell]-pixel squares (see [cageOutline]), each dash on a [halo]. */
     internal fun DrawScope.drawCages(cageOf: List<Int>, n: Int, cell: Float, ink: Color, halo: Color, stroke: Float) {
-        val dash = PathEffect.dashPathEffect(floatArrayOf(cell * 0.13f, cell * 0.09f))
+        val dash = dashes(cell * 0.13f, cell * 0.09f)
         // The squares under a line run from white to violet to amber: a dash on its halo parts from every one of them.
         for (g in cageOutline(cageOf, n)) {
             drawLine(halo, Offset(g.x0 * cell, g.y0 * cell), Offset(g.x1 * cell, g.y1 * cell), strokeWidth = stroke * 2.4f, pathEffect = dash)

@@ -1,5 +1,6 @@
 package com.joebywan.daybook.ui.play
 
+import com.joebywan.daybook.ui.dashes
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -215,7 +216,7 @@ private fun DrawScope.drawMira(paths: MiraPaths, mood: MiraRig.Mood, ph: Map<Mir
         part(ph, MiraRig.Part.TORSO) {
             part(ph, MiraRig.Part.TAIL) {
                 drawPath(paths.tail, PALE, style = round(10f))
-                drawPath(paths.tail, HAND, style = Stroke(10f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f), 10f)))
+                drawPath(paths.tail, HAND, style = Stroke(10f, pathEffect = dashes(7f, 7f, 10f)))
                 drawCircle(HAND, 5f, Offset(82f, 12f))
             }
             drawPath(paths.body, FUR)

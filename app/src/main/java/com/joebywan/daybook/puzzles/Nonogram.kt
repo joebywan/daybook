@@ -1,5 +1,6 @@
 package com.joebywan.daybook.puzzles
 
+import com.joebywan.daybook.ui.dashes
 import com.joebywan.daybook.ui.theme.ArcadeBoard
 import com.joebywan.daybook.ui.theme.classicLook
 import com.joebywan.daybook.ui.theme.ArcadeFill
@@ -463,7 +464,7 @@ object Nonogram : PuzzleType {
                     val w = maxOf(u * 0.06f, 1.5f)
                     drawRoundRect(
                         scheme.error, band + Offset(w, w) / 2f, Size(bandSize.width - w, bandSize.height - w), CornerRadius(u * 0.2f),
-                        style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 2f, w * 1.5f))),
+                        style = Stroke(w, pathEffect = dashes(w * 2f, w * 1.5f)),
                     )
                 }
                 val ink = when {
@@ -500,7 +501,7 @@ object Nonogram : PuzzleType {
                 val w = maxOf(u * 0.05f, 1.2f)
                 drawRoundRect(
                     arcade.errorInk, at + Offset(w / 2f, w / 2f), Size(side.width - w, side.height - w), CornerRadius(corner),
-                    style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 2f, w * 1.5f))),
+                    style = Stroke(w, pathEffect = dashes(w * 2f, w * 1.5f)),
                 )
             }
             if (lit1) drawRoundRect(overlay.glow.copy(alpha = 0.3f * overlay.pulse), at, side, CornerRadius(corner))
