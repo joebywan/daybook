@@ -35,8 +35,9 @@
   // iPadOS 27.2, WasmGC and WebGL2 both there, no error, no draw call; cause unknown). Everything is drawn through WebGL,
   // so no draw call within DRAW_MS of the start, or the context lost while the app is not reloading for it, means nothing
   // is on screen: say so, with everything the page saw, for the player to screenshot or copy and send. A round trip to
-  // a player takes an hour, so this dumps far more than seems needed. `?diag` shows it on a working device too, to
-  // compare.
+  // a player takes an hour, so this dumps far more than seems needed. An uncaught error after the start opens it too
+  // (an iPad on 27.2 drew the welcome, then went white or broke after Start). `?diag` keeps a Diagnostics button on
+  // screen to open it at any moment, and keeps counting for the whole visit.
   function watchFirstDraw() {
     const DRAW_MS = 8000;
     const diag = /[?&]diag\b/.test(location.search);
@@ -44,25 +45,38 @@
     const ms = () => Math.round(performance.now() - t0);
     const seen = [], logs = [], counts = {}, marks = {}, hooks = [];
     const hook = (obj, name, fn) => { hooks.push([obj, name, obj[name]]); obj[name] = fn; };
-    let draws = 0, frames = 0, shown = false;
+    let draws = 0, frames = 0, lastDraw = 0, lastFrame = 0, shown = false, started = false, failed = '';
+    // The first few and the latest: a failure after a long visit is at the end.
+    const keep = (list, item) => { if (list.length >= 30) list.splice(8, 1); list.push(item); };
+    let loads = 0;
+    try { loads = +(sessionStorage.getItem('daybook_loads') || 0) + 1; sessionStorage.setItem('daybook_loads', loads); } catch (e) {}
+    const fail = (why) => { if (failed || diag) return; failed = why; setTimeout(() => problem(), 1500); };
     const clip = (x, n) => { try { return String(x).slice(0, n || 400); } catch (e) { return '?'; } };
-    const note = (what) => { if (seen.length < 12) seen.push(ms() + 'ms ' + clip(what || 'unknown', 600)); };
+    const note = (what) => keep(seen, ms() + 'ms ' + clip(what || 'unknown', 600));
     const mark = (name) => { if (!(name in marks)) marks[name] = ms(); };
-    addEventListener('error', e => note('error: ' + ((e.error && e.error.stack) || e.message ||
-      (e.target && e.target.src ? 'failed to load ' + e.target.src : 'unknown'))), true);
-    addEventListener('unhandledrejection', e => note('rejection: ' + ((e.reason && e.reason.stack) || e.reason)));
+    addEventListener('error', e => {
+      note('error: ' + ((e.error && e.error.stack) || e.message || (e.target && e.target.src ? 'failed to load ' + e.target.src : 'unknown')));
+      if (started && e.target === self) fail('error');
+    }, true);
+    addEventListener('unhandledrejection', e => {
+      note('rejection: ' + ((e.reason && e.reason.stack) || e.reason));
+      if (started) fail('rejection');
+    });
     // Kotlin prints an exception a coroutine swallowed through console.error: no error event ever sees it.
+    // Kept for the whole visit (cheap: nothing draws through it).
     for (const level of ['error', 'warn', 'log', 'info', 'debug']) {
       const real = console[level];
       if (!real) continue;
-      hook(console, level, function (...args) {
-        if (logs.length < 25) logs.push(ms() + 'ms ' + level + ': ' + clip(args.map(a => (a && a.stack) || a).join(' '), 300));
+      console[level] = function (...args) {
+        const text = clip(args.map(a => (a && a.stack) || a).join(' '), 600);
+        keep(logs, ms() + 'ms ' + level + ': ' + text);
+        if (started && level === 'error' && /exception|error/i.test(text)) fail('console');
         return real.apply(this, args);
-      });
+      };
     }
     const raf = self.requestAnimationFrame;
     hook(self, 'requestAnimationFrame', function (f) {
-      return raf.call(this, t => { if (!frames++) mark('first frame'); return f(t); });
+      return raf.call(this, t => { if (!frames++) mark('first frame'); lastFrame = ms(); return f(t); });
     });
     for (const ev of ['resize', 'pageshow', 'pagehide', 'visibilitychange', 'focus', 'blur', 'orientationchange']) {
       addEventListener(ev, () => { counts['event ' + ev] = (counts['event ' + ev] || 0) + 1; }, true);
@@ -83,7 +97,7 @@
         });
       };
       for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
-        wrap(name, () => { if (!draws++) mark('first draw'); });
+        wrap(name, () => { if (!draws++) mark('first draw'); lastDraw = ms(); });
       }
       for (const name of ['clear', 'flush', 'finish', 'viewport', 'bindFramebuffer', 'useProgram', 'texImage2D',
         'texSubImage2D', 'texStorage2D', 'createTexture', 'createFramebuffer', 'readPixels', 'blitFramebuffer']) wrap(name);
@@ -119,7 +133,7 @@
         this.addEventListener('webglcontextcreationerror', e => note('context creation error: ' + e.statusMessage));
         this.addEventListener('webglcontextrestored', () => note('WebGL context restored'));
         // Main.kt reloads on a lost context unless it did so within 10 s; still here after that, the page is dead.
-        this.addEventListener('webglcontextlost', () => { note('WebGL context lost'); setTimeout(() => problem(), 3000); });
+        this.addEventListener('webglcontextlost', () => { note('WebGL context lost'); mark('context lost'); setTimeout(() => problem(), 3000); });
       }
       return context;
     };
@@ -218,7 +232,9 @@
       const lines = [];
       const add = (...xs) => { for (const x of xs) try { lines.push(...[].concat(typeof x === 'function' ? x() : x)); } catch (e) { lines.push('(' + e + ')'); } };
       add(new Date().toISOString() + ' ' + location.href, navigator.userAgent, pageInfo, wasmInfo, glInfo, contextInfo);
-      add('Draw calls ' + draws + ', frames ' + frames + ', timeline ' + JSON.stringify(marks));
+      add('Draw calls ' + draws + ', frames ' + frames + ', last draw ' + lastDraw + 'ms, last frame ' + lastFrame + 'ms, now ' +
+        ms() + 'ms' + (started && !diag ? ' (counting stops 8 s after the start)' : '') + ', loads in this tab ' + loads +
+        (failed ? ', opened by ' + failed : ''), 'Timeline ' + JSON.stringify(marks));
       add('Counts ' + JSON.stringify(counts));
       if (glErrors.length) add('GL errors ' + glErrors.join(', '));
       add(seen.length ? ['Errors:', ...seen] : 'No errors caught');
@@ -242,7 +258,8 @@
         box.appendChild(el);
         return el;
       };
-      add('p', draws ? 'Daybook diagnostics' : "Daybook started but couldn't draw the screen", { fontWeight: '600', fontSize: '17px' });
+      add('p', failed ? 'Daybook hit a problem' : draws ? 'Daybook diagnostics' : "Daybook started but couldn't draw the screen",
+        { fontWeight: '600', fontSize: '17px' });
       add('p', 'Please tap Copy details and paste them, or take screenshots of this whole page (it scrolls), and send ' +
         'them to whoever gave you the link, or post at github.com/joebywan/daybook/issues, so it can be fixed. ' +
         'Reloading may help in the meantime.');
@@ -256,7 +273,7 @@
         return b;
       };
       button('Reload', () => location.reload());
-      if (diag) button('Close', () => box.remove());
+      if (diag || failed) button('Close', () => { box.remove(); shown = false; });
       const copy = button('Copy details', () => {
         const done = () => { copy.textContent = 'Copied'; };
         const fallback = () => {
@@ -277,11 +294,22 @@
       if (document.getElementById('loading')) return;
       watcher.disconnect();
       mark('started');
+      started = true;
       setTimeout(() => {
-        if (draws === 0 || diag) problem();
-        else for (const [obj, name, real] of hooks.reverse()) obj[name] = real; // drawing: stop counting
+        if (draws === 0) problem();
+        else if (!diag) for (const [obj, name, real] of hooks.reverse()) obj[name] = real; // drawing: stop counting
       }, DRAW_MS);
     }).observe(document.body, { childList: true });
+    if (diag) {
+      const open = document.createElement('button');
+      open.textContent = 'Diagnostics';
+      Object.assign(open.style, {
+        position: 'fixed', left: '8px', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', zIndex: '11',
+        font: '12px -apple-system, system-ui, sans-serif', padding: '6px 10px', opacity: '0.85',
+      });
+      open.onclick = () => problem();
+      document.body.appendChild(open);
+    }
     // Never started at all, with no error to say why: show what there is.
     setTimeout(() => { if (document.getElementById('loading') && !document.querySelector('#loading p')) problem(); }, 60000);
   }
