@@ -297,7 +297,9 @@
     const r = e.reason;
     if (r instanceof WebAssembly.CompileError || r instanceof WebAssembly.LinkError) unsupported();
   });
-  watchFirstDraw();
+  // Not on the parity harness's `?dump` pages: it prints a year of boards through console.log and blocks for minutes,
+  // and a player never opens one.
+  if (!/[?&]dump\b/.test(location.search)) watchFirstDraw();
 
   const app = document.createElement('script');
   app.src = 'daybook.js';
