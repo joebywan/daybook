@@ -1,5 +1,9 @@
 # Daybook TODO
 
+## Web: drop the Safari 27.2 tail-call workaround
+
+The `unpackSkikoRuntimeForWasmJs` rewrite in `web/build.gradle.kts` (`docs/WEB_BUILD.md`) can go once WebKit's fix for bug 329421 has shipped in Safari and 27.2 has faded out, or once a skiko release stops making tail calls itself (the build then fails, saying the wrappers changed).
+
 ## Android crash: "Underflow in restore"
 
 - [ ] **The only crash Play reports** (every Android crash in the stats sheet too: 26 rows, 14 installs, 1.53.407 on; Samsung,

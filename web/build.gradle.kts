@@ -90,3 +90,19 @@ compose.resources {
     packageOfResClass = "com.joebywan.daybook.web.resources"
     generateResClass = always
 }
+
+// Safari 27.2 (WebKit bug 329421, JetBrains CMP-10986) can pass NaN for float arguments when a JIT-compiled function
+// calls into wasm in tail position. Every skiko.mjs export is `(...a) => (f = loadedWasm._["f"])(...a)`, a tail call,
+// so on 27.2 Compose lays out and draws but Skia culls every draw: a white page with only clears in the WebGL trace
+// (the iPhone and iPad reports, 2026-12). Inside try, the call is not a tail call. Drop this once 27.2 is gone.
+tasks.named("unpackSkikoRuntimeForWasmJs") {
+    doLast {
+        val wrapper = Regex("""^export let (\w+) = \(\.\.\.a\) => (\(\1 = loadedWasm\._\["\1"]\)\(\.\.\.a\))$""", RegexOption.MULTILINE)
+        outputs.files.asFileTree.matching { include("**/skiko.mjs") }.forEach { file ->
+            val text = file.readText()
+            val count = wrapper.findAll(text).count()
+            check(count > 0 || "finally {} }" in text) { "skiko.mjs no longer has the wrappers the Safari 27.2 workaround rewrites" }
+            file.writeText(wrapper.replace(text) { "export let ${it.groupValues[1]} = (...a) => { try { return ${it.groupValues[2]} } finally {} }" })
+        }
+    }
+}
