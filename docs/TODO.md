@@ -339,9 +339,9 @@ Shikaku, Dominoes and LITS; Mosaic has its own judge
   free app, not happening. Do not reopen.
 - **Declined: HTTPS enforcement** (same review). `http://knowhowit.com.au/daybook/` is served over plain HTTP ("Enforce
   HTTPS" is off for this repo's Pages). Declined for the same reason. Do not reopen.
-- **F-Droid.** Our own repo is automatic (`publish-fdroid.yml`; `docs/fdroid/README.md`). f-droid.org: merge request [fdroiddata!51019](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/51019) is open (entry: `docs/fdroid/com.joebywan.daybook.yml`); answer the reviewers on GitLab, and when it merges check the app appears and that a later release is picked up
-  (lints; never built by F-Droid). It is set up as a reproducible build, so its installs update over Play and GitHub ones if F-Droid's build matches our APK. Once the first run has
-  pushed the `fdroid` branch, check the repo address in the F-Droid app and that a new release shows up in it.
+- **F-Droid.** Our own repo is automatic (`publish-fdroid.yml`; `docs/fdroid/README.md`), and so is f-droid.org, live since 2026-10. Its builds of 1.55.435 to
+  1.55.450 fail (their prebuild sed broke `settings.gradle.kts`; fixed, and `tools/fdroid/check-prebuild.sh` guards it). Check that the bot's merge request
+  ([fdroiddata!63205](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63205), stuck on 1.55.443) moves to a release with the fix and that it builds; if it does not move, ask there.
 - **Play Store.** Production access granted (October 2026; the service account has "Release to production"); every merge to `main` uploads a bundle to
   the `production` track through `publish-play.yml`. Check the Console home page's Android developer verification notice: sideloaded
   APKs may need their own registration (package name plus signing key).
