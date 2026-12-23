@@ -156,6 +156,11 @@ jobs:
         if: needs.changes.outputs.app
         run: ./gradlew assembleRelease
 
+      # f-droid.org edits the Gradle files with sed before it builds, and a settings change broke that unseen.
+      - name: Configure as f-droid.org does
+        if: needs.changes.outputs.app
+        run: tools/fdroid/check-prebuild.sh
+
   build:
     needs: [changes, unit-tests, release-build]
     if: always()
