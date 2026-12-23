@@ -46,3 +46,6 @@ checkout). It went through review and is live; from here it is automatic: `Updat
 `v<base>.<run number>` tag, the version code coming from the tag name itself, and F-Droid's bot adds the build entry and publishes a few days later. F-Droid's CI wants the entry to already name the newest tag (its `checkupdates` job fails if running the update check would change the file), and checks formatting with a newer `rewritemeta` that wraps at about 100 columns; when a job fails, its log prints the diff it wants.
 The version code and name are the Actions run number, which the build reads from the environment; the entry's `prebuild`
 sets `versionCode`/`versionName` in `app/build.gradle.kts` to the values F-Droid substitutes (a reviewer's simplification), and removes the `web/` module F-Droid cannot build.
+A second `prebuild` sed deletes the web toolchain's repositories from `settings.gradle.kts` (F-Droid's scanner refuses them): from a line with `ivy("` to the next `}` indented eight spaces.
+Wrapping them in `exclusiveContent` once left unclosed braces, so releases from 1.55.435 to 1.55.450 cannot build there. `tools/fdroid/check-prebuild.sh` (in CI's `release-build`) runs those seds on a copy
+and configures the build; if the live entry's `prebuild` changes, change the script with it.
