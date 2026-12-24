@@ -724,12 +724,22 @@ fun installCrashCapture(): Unit = js("""(() => {
         try {
             const key = 'daybook_crashes';
             const list = JSON.parse(localStorage.getItem(key) || '[]').slice(-4);
-            list.push({ at: Date.now(), puzzle: String(window.daybookPuzzle || ''), trace: String(trace || 'unknown').slice(0, 8000) });
+            // The report's app column is the build that sends it, not the one that crashed.
+            const build = window.daybookVersion ? 'build ' + window.daybookVersion + '\n' : '';
+            list.push({ at: Date.now(), puzzle: String(window.daybookPuzzle || ''), trace: (build + String(trace || 'unknown')).slice(0, 8000) });
             localStorage.setItem(key, JSON.stringify(list));
         } catch (e) {}
     };
-    window.addEventListener('error', (e) => keep((e.error && e.error.stack) || e.message));
-    window.addEventListener('unhandledrejection', (e) => keep((e.reason && e.reason.stack) || e.reason));
+    // WebKit's stack has no "Name: message" line (Chrome's starts with it), so lead with String(err) once.
+    const describe = (err, fallback, where) => {
+        let head = String(fallback || ''), stack = '';
+        try { if (err != null) { head = String(err); stack = String(err.stack || ''); } } catch (x) {}
+        if (stack.startsWith(head)) stack = stack.slice(head.length).replace(/^\n/, '');
+        return [head, where, stack].filter(Boolean).join('\n');
+    };
+    window.addEventListener('error', (e) =>
+        keep(describe(e.error, e.message, e.filename ? 'at ' + e.filename + ':' + e.lineno + ':' + e.colno : '')));
+    window.addEventListener('unhandledrejection', (e) => keep(describe(e.reason, 'unhandled rejection', '')));
 })()""")
 
 private fun takeCrashText(): String = js("""(() => {
