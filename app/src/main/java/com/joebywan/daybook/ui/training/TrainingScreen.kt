@@ -1,5 +1,6 @@
 package com.joebywan.daybook.ui.training
 
+import com.joebywan.daybook.data.SavedGame
 import com.joebywan.daybook.core.undone
 import kotlinx.serialization.builtins.ListSerializer
 import com.joebywan.daybook.ui.theme.vivid
@@ -562,8 +563,13 @@ private val BoardSaver = Saver<PuzzleState, String>(
     restore = { runCatching { StateJson.decodeFromString(PuzzleState.serializer(), it) }.getOrNull() },
 )
 
-private val HistorySaver = Saver<List<PuzzleState>, String>(
-    save = { StateJson.encodeToString(ListSerializer(PuzzleState.serializer()), it) },
+/**
+ * Only the tail of the undo stack, as [SavedGame.trimmed] keeps on the play screen: every entry is a whole board, and a
+ * final board a few hundred moves deep ran the activity's saved state past half a megabyte, a TransactionTooLargeException
+ * when the app went to the background. The live stack stays whole; a recreation costs the oldest steps.
+ */
+internal val HistorySaver = Saver<List<PuzzleState>, String>(
+    save = { StateJson.encodeToString(ListSerializer(PuzzleState.serializer()), it.takeLast(SavedGame.UNDO_DEPTH)) },
     restore = { runCatching { StateJson.decodeFromString(ListSerializer(PuzzleState.serializer()), it) }.getOrNull() },
 )
 
