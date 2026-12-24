@@ -724,7 +724,9 @@ fun installCrashCapture(): Unit = js("""(() => {
         try {
             const key = 'daybook_crashes';
             const list = JSON.parse(localStorage.getItem(key) || '[]').slice(-4);
-            list.push({ at: Date.now(), puzzle: String(window.daybookPuzzle || ''), trace: String(trace || 'unknown').slice(0, 8000) });
+            // The report's app column is the build that sends it, not the one that crashed.
+            const build = window.daybookVersion ? 'build ' + window.daybookVersion + '\n' : '';
+            list.push({ at: Date.now(), puzzle: String(window.daybookPuzzle || ''), trace: (build + String(trace || 'unknown')).slice(0, 8000) });
             localStorage.setItem(key, JSON.stringify(list));
         } catch (e) {}
     };
