@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Typography
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -440,6 +441,37 @@ fun noteScreenPuzzle(id: String) {
 }
 
 private const val CRASH_FILE = "stats_crashes.txt"
+
+/** How many saves [canvas] holds: [restoreCanvas] puts it back to this. */
+fun canvasDepth(canvas: androidx.compose.ui.graphics.Canvas): Int = canvas.nativeCanvas.saveCount
+
+private var overRestoreNoted = false
+
+/**
+ * Restores [canvas] to [depth] saves, taken by [canvasDepth] just before one save of the caller's own. Finding it already
+ * there means something drawn in between restored once too often: that took the caller's save, not Compose's, so nothing
+ * crashes, and the first time in a run it is kept as an error report (as [installCrashHandler] keeps a crash), so the
+ * stats say where "Underflow in restore" comes from.
+ */
+fun restoreCanvas(canvas: androidx.compose.ui.graphics.Canvas, depth: Int) {
+    val native = canvas.nativeCanvas
+    if (native.saveCount > depth) {
+        native.restoreToCount(depth)
+        return
+    }
+    if (overRestoreNoted) return
+    overRestoreNoted = true
+    try {
+        val context = appContext ?: return
+        val trace = IllegalStateException("Over-restore absorbed in feelSquare (depth $depth)").stackTraceToString()
+        val line = listOf(System.currentTimeMillis().toString(), puzzleOnScreen, trace.take(Stats.MAX_TRACE))
+            .joinToString("\u0001") { it.replace('\u0001', ' ').replace('\u0002', ' ') }
+        File(context.filesDir, CRASH_FILE).appendText(line + "\u0002")
+    } catch (_: Throwable) {
+        // A report must never break drawing.
+    }
+}
+
 
 /**
  * Keeps an uncaught exception's trace in a file of its own, written there and then on the dying thread (the stores are
