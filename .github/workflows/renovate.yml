@@ -39,7 +39,7 @@ jobs:
       # themselves and that job finds nothing to do.
       # This action publishes only full version tags; a bare major like `@v41` does not resolve,
       # and every run failed at "Set up job" until it was pinned exactly. Renovate bumps it.
-      - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
+      - uses: renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30 # v48.0.3
         with:
           token: ${{ secrets.RENOVATE_TOKEN || github.token }}
         env:
