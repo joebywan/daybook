@@ -41,6 +41,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
@@ -766,3 +767,11 @@ fun takeOpenedFromReminder(): Boolean = false
 /** Puts [text] on the clipboard (Settings' install ID). */
 @Composable
 fun rememberCopyText(): (String) -> Unit = remember { { text -> copyToClipboard(text) } }
+
+/** How many saves [canvas] holds: [restoreCanvas] puts it back to this (Android's `feelSquare` guard; see there). */
+fun canvasDepth(canvas: androidx.compose.ui.graphics.Canvas): Int = canvas.nativeCanvas.saveCount
+
+/** Restores [canvas] to [depth] saves. The web has never reported the restore underflow, so nothing is kept. */
+fun restoreCanvas(canvas: androidx.compose.ui.graphics.Canvas, depth: Int) {
+    canvas.nativeCanvas.restoreToCount(depth)
+}

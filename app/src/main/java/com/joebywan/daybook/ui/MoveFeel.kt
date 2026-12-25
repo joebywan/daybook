@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.isSpecified
 import com.joebywan.daybook.core.Tones
+import com.joebywan.daybook.platform.canvasDepth
+import com.joebywan.daybook.platform.restoreCanvas
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
@@ -272,11 +274,16 @@ fun lineUnits(w: Int, h: Int): List<IntArray> =
 inline fun DrawScope.feelSquare(feel: MoveFeel, i: Int, topLeft: Offset, size: Size, glow: Color, draw: DrawScope.() -> Unit) {
     val a = feel.alpha(i)
     if (a <= 0f) return
+    // One canvas for the save and the restore, every square saved (a layer only while arriving) and put back to the depth
+    // it started at, so the pair cannot come apart: Play's one crash is a restore with no save under it ("Underflow in
+    // restore", docs/TODO.md), cause not found. A draw inside that takes one restore too many takes this save, not Compose's.
+    val canvas = drawContext.canvas
+    val depth = canvasDepth(canvas)
     // A little past the square, for a mark drawn over its edge.
-    if (a < 1f) drawContext.canvas.saveLayer(Rect(topLeft, size).inflate(size.minDimension / 4), Paint().apply { alpha = a })
+    if (a < 1f) canvas.saveLayer(Rect(topLeft, size).inflate(size.minDimension / 4), Paint().apply { alpha = a }) else canvas.save()
     val s = feel.scale(i)
     if (s == 1f) draw() else scale(s, Offset(topLeft.x + size.width / 2, topLeft.y + size.height / 2)) { draw() }
     val g = feel.glow(i)
     if (g > 0f && glow.isSpecified) drawRect(glow.copy(alpha = GLOW_ALPHA * g), topLeft, size)
-    if (a < 1f) drawContext.canvas.restore()
+    restoreCanvas(canvas, depth)
 }

@@ -6,13 +6,28 @@ The `unpackSkikoRuntimeForWasmJs` rewrite in `web/build.gradle.kts` (`docs/WEB_B
 
 ## Android crash: "Underflow in restore"
 
-- [ ] **The only crash Play reports** (every Android crash in the stats sheet too: 26 rows, 14 installs, 1.53.407 on; Samsung,
-  Redmi, Motorola, Android 11 to 16). `Canvas.restore` underflows at the restore of Compose's own `CanvasDrawScope.draw`, so
-  some draw block in that node popped one save too many; the stack names no app frame. The app's only hand-made pair,
-  `feelSquare`'s `saveLayer`/`restore`, looks balanced; 24,000 monkey events on an API 36 emulator did not reproduce it.
-  Releases from 1.55.446 carry `daybook-<version>-mapping.txt.gz` and Play gets the mapping, so the next traces decode
-  (`retrace` in the SDK's cmdline-tools; an older release's mapping comes from building its tag with its
-  `DAYBOOK_VERSION_*`, which reproduces its `r8-map-id`). *M.*
+- [ ] **The only crash Play reports, cause not found** (every Android crash in the stats sheet too: 50 rows, 23 installs,
+  1.53.407 to 1.55.450, Samsung, Redmi, Motorola, Android 11 to 16; 1-3 a day early December, 6-9 a day from 17 December).
+  Puzzle on screen: Lamps 16, Mines 11, Tents 3, Arrows 1, none 19. Decoded (1.55.450 with its mapping; 1.55.417 by
+  building its tag, which reproduces its `r8-map-id`): `Canvas.restore` underflows at the restore of Compose's own
+  `CanvasDrawScope.draw` in `LayoutNodeDrawScope.drawDirect`, at the top of a `GraphicsLayer` being recorded, so something
+  drawn into that layer restored once more than it saved; no app frame. Most traces are a layer re-recorded alone from
+  `AndroidComposeView.dispatchDraw`'s dirty-layer pass (a draw that reads animated state): a node with layout modifiers and
+  a draw modifier, as a board's `Canvas`. One 1.55.417 trace (puzzle "lamps") is a Home tile: `HomeTile`'s `drawContent`,
+  the motif's `clip` layer, a Classic `Preview` `Canvas`. Previews draw `feelSquare` with `MoveFeel.Still`, which never
+  saved a layer, so `feelSquare`'s old `saveLayer`/`restore` cannot be the whole cause.
+  Ruled out by reading Compose UI 1.13.1, HWUI (`SkiaCanvas`) and Skia: `saveLayer` always adds a save (alpha 0 or empty
+  bounds included); `withTransform`, `drawText` (`TextPainter`, `MultiParagraph`, `AndroidParagraph`, `TextLayout`,
+  `TextAndroidCanvas`), `clipRect`/`clipPath` and every nested record restore what they save on the same canvas; no app code
+  but `feelSquare` saves or restores by hand, and no `feelSquare` lambda has a non-local `return`/`break`. Counting saves
+  round every square on an API 36 emulator (Lamps arriving, rotation mid-fade) found none out of place; no reproduction.
+  From the release after 1.55.450, `feelSquare` saves and restores on one captured canvas and puts it back to the depth it found
+  (`canvasDepth`/`restoreCanvas` in the platform seam), so one restore too many inside a square takes the square's save, not
+  Compose's (`FeelSquareCanvasTest`, a real Skia canvas), and the first such in a run is kept as an error report ("Over-restore
+  absorbed in feelSquare"), sent with the crash reports. Read the sheet after it ships: such reports with the crash gone
+  place the culprit inside a square's drawing (Lamps' and Mines' digits are drawn there; Tents' clue numbers are not); the
+  crash going on without them puts it elsewhere in the board or preview `Canvas`, and the next step is the same guard round
+  a whole board `Canvas`. *M.*
 
 ## Break reminder and screen break
 
