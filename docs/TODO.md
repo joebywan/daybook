@@ -4,6 +4,41 @@
 
 The `unpackSkikoRuntimeForWasmJs` rewrite in `web/build.gradle.kts` (`docs/WEB_BUILD.md`) can go once WebKit's fix for bug 329421 has shipped in Safari and 27.2 has faded out, or once a skiko release stops making tail calls itself (the build then fails, saying the wrappers changed).
 
+## Web crashes (stats sheet)
+
+Decoded 2026-12-25 from the 38 web rows (index-only traces): each tag built, then its unoptimized `daybook.wasm` put through
+the same `wasm-opt` command line plus `-g` (`./gradlew --debug :web:compileProductionExecutableKotlinWasmJsOptimize --rerun`
+prints it). That gives the release's function bodies one for one (checked against the live 1.55.451 artifact: 20,537
+functions, only the version string's differs) with a name section. The `optimized/daybook.wasm.map` is the unoptimized one
+copied, so it cannot decode a production offset.
+
+- [ ] **A row's `app` is the build that sent it, not the one that crashed.** The 1.55.444 rows are 1.55.442's crash (same
+  install, same trace, captured at 03:58 and sent after the update; decoded against 1.55.444 the frames are nonsense), and the
+  1.55.445 row was captured at 05:49, on 1.55.444. Keep the version with the trace when it is captured.
+- [ ] **Touch input dies until a reload: Compose 1.13.0's `require(activeTouchPointersConsumedMoves.isEmpty())`** (1.55.450,
+  5 rows, one install, 2026-12-22, after #592; `IllegalArgumentException` "Failed requirement." in `ComposeWindow.onPointerEvent`,
+  inlined into the `initEvents` pointer callback). A `pointercancel` clears every active touch pointer but forgets the consumed
+  moves of the cancelled pointer only; a pen's cancel (pointerType `pen`, an Apple Pencil) forgets none, though its moves take
+  the touch path. A pointer left in that set throws on every later touch event, before anything is handled. Upstream: still
+  there on `jb-main` (`WebPointerInputHandler.kt`); nothing in the app can reach that set. Report it to JetBrains (YouTrack CMP)
+  and take the Compose release that fixes it.
+- [ ] **Accessibility scroll on a removed scrollable** (1.55.451, 1 row, Crossword, 2026-12-24): a DOM `scroll` event on
+  Compose's hidden accessibility tree, `A11YScrollController.onScroll` → `ScrollBy` → `AbstractScrollableNode`'s
+  `Modifier.Node.coroutineScope` → `requireOwner` (`IllegalStateException`): the semantics node it kept belongs to a scrollable
+  no longer attached (the hint popover's `verticalScroll` is the likely one). Compose 1.13.0's web a11y, upstream; one event
+  lost, the app goes on.
+- **Fixed: Safari 27.2's dash patterns** (1.55.442, 20 rows, 3 installs, and the five "1.55.444" rows): the Home grid's Cage
+  Sudoku tile, `Cages.drawCages` → `PathEffect.dashPathEffect` → skia `RefCnt`/`Managed`/`Native.<init>` → `RuntimeException`
+  on every frame. Guarded by #584 (`dashes`, 1.55.444), caused by WebKit bug 329421 and worked around by #592 (1.55.450).
+- **Unknown: a coroutine's exception lost while printing it** (the "1.55.445" row, really 1.55.444, 2026-12-20, before #592):
+  a `launch` in Compose's frame-clock context failed; `propagateExceptionFinalResort` → `stackTraceToString` →
+  `dumpSelfTrace` read a JS `stack` that was null (`THROW_NPE`), so `DispatchedTask.run` raised `CoroutinesInternalError` and
+  the first exception is gone. Probably Safari 27.2 as well; not seen since #592.
+- **Unknown: `check(!isRendering)` in Compose's frame** (1.55.417, 1 row, Firefox, 2026-12-11; Compose 1.12.2): the skiko
+  frame callback found a render already marked running (`ComposeWindow`'s `skiaLayer` render lambda, byte 300 of it). The flag
+  is reset in a `finally`, so a render left unfinished by a wasm trap (which `catch_all` does not see) is the likely cause.
+  Not seen since.
+
 ## Android crash: "Underflow in restore"
 
 - [ ] **The only crash Play reports, cause not found** (every Android crash in the stats sheet too: 50 rows, 23 installs,
