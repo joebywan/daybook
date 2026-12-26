@@ -132,12 +132,18 @@ jobs:
           done
           exit 1
 
-      - run: cp gradle/verification-metadata.xml "checksums-${{ strategy.job-index }}.xml"
+      # A Kotlin bump can change the web build's npm packages, and CI then fails on "Lock file was changed"
+      # (kotlinx-datetime 0.9.0, 2026-12-26). The upgrade task writes kotlin-js-store/ afresh; handed on with the checksums.
+      - run: ./gradlew kotlinWasmUpgradeYarnLock
+
+      - run: |
+          cp gradle/verification-metadata.xml "checksums-${{ strategy.job-index }}.xml"
+          cp kotlin-js-store/wasm/yarn.lock "checksums-${{ strategy.job-index }}.yarn.lock"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: checksums-${{ strategy.job-index }}
-          path: checksums-${{ strategy.job-index }}.xml
+          path: checksums-${{ strategy.job-index }}.*
           retention-days: 1
 
   # Holds the write token and runs nothing from the branch. The same author as Renovate's own
@@ -174,6 +180,7 @@ jobs:
             git fetch --depth=1 origin "$branch"
             git switch -C "$branch" FETCH_HEAD
             cp "$file" gradle/verification-metadata.xml
+            cp "${file%.xml}.yarn.lock" kotlin-js-store/wasm/yarn.lock
             bash "$wrapper_sha"
             if git diff --quiet; then
               echo "$branch: checksums already right"
