@@ -39,9 +39,20 @@ jobs:
       # themselves and that job finds nothing to do.
       # This action publishes only full version tags; a bare major like `@v41` does not resolve,
       # and every run failed at "Set up job" until it was pinned exactly. Renovate bumps it.
+      # A GitHub App's token, when the app is set up (variable RENOVATE_APP_CLIENT_ID, secret
+      # RENOVATE_APP_PRIVATE_KEY; docs/renovate-app.md). Its pushes trigger CI as a PAT's do, but the
+      # runs belong to the app, so the first run on a bump, which always fails until the checksums job
+      # below commits, no longer emails the owner. Until then the PAT, then GITHUB_TOKEN, as before.
+      - id: app
+        if: vars.RENOVATE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+
       - uses: renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30 # v48.0.3
         with:
-          token: ${{ secrets.RENOVATE_TOKEN || github.token }}
+          token: ${{ steps.app.outputs.token || secrets.RENOVATE_TOKEN || github.token }}
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_PLATFORM: github

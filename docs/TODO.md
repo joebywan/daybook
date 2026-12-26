@@ -190,9 +190,9 @@ Design and decisions: `docs/REWARDS.md`. Items 1 (streak, `core/Streak.kt`), 2 a
   request for that release (no Tracking anti-feature expected, with a link to the design) (the Cloudflare Worker, D1
   database and repo secrets were deleted 2026-12-07). Then: a Training practice is not reported (D4 left it out of v1). *M.*
 
-- [ ] **Can Renovate's token update workflow files?** No Renovate PR among the last 60 touched `.github/`, and GitHub
-  normally refuses workflow changes from a token without the `workflows` permission. If a GitHub Actions update fails on
-  the Dependency Dashboard, it needs a `RENOVATE_TOKEN` PAT with that scope. Owner only. *S.*
+- [ ] **Set up Renovate's GitHub App** (`docs/renovate-app.md`): its failing first run on a bump stops emailing the owner,
+  and its Workflows permission lets it update `.github/workflows/`, which the PAT may not. Then delete `RENOVATE_TOKEN`.
+  Owner only. *S.*
 - [ ] **Verify Renovate's CI workaround on the first real Monday run.** Renovate runs daily and
   `tools/dispatch-ci-for-renovate.sh` dispatches `ci.yml` on `renovate/*` branches, where it posts a
   `build` commit status (README, "Dependency updates"). Proven on a throwaway PR with a stand-in
