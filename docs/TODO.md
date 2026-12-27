@@ -376,6 +376,9 @@ Shikaku, Dominoes and LITS; Mosaic has its own judge
 
 ## Owner's call
 
+- [ ] **Who's Who: table or graph (issue #525).** Once decided, delete the lab puzzle `test:Who's Who table`
+  (`puzzles/WhosWhoTable.kt`, `WhosWhoTableKeys.kt`, its line in `PuzzleRegistry.lab`, `WhosWhoTeacher.teach`'s `table`
+  flag if nothing else uses it) and its two tests (`WhosWhoTable*Test`), and its paragraph in `CLAUDE.md`. *S.*
 
 - **Web address.** The web version is served at `knowhowit.com.au/daybook/`, a path on the owner's
   existing domain. That works, and nothing needs doing unless it matters. The one thing to know: a
