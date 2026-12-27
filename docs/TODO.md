@@ -63,7 +63,12 @@ copied, so it cannot decode a production offset.
   absorbed in feelSquare"), sent with the crash reports. Read the sheet after it ships: such reports with the crash gone
   place the culprit inside a square's drawing (Lamps' and Mines' digits are drawn there; Tents' clue numbers are not); the
   crash going on without them puts it elsewhere in the board or preview `Canvas`, and the next step is the same guard round
-  a whole board `Canvas`. *M.*
+  a whole board `Canvas`.
+  Read 2026-12-28: no verdict yet. The guard is in 1.55.453 and later; Android installs on 454 to 459 have sent about 75 of
+  the last 560 reports and none of them an error row, neither the crash nor "Over-restore absorbed". The crash goes on
+  where the guard is not (417, 423, 427: 12 rows on 26 and 27 December, Dwindle now among the puzzles), at about one row
+  to 40 reports, so 75 clean reports would be expected to hold about two: too few to call. Read again once the new builds
+  have sent a few hundred. *M.*
 
 ## Break reminder and screen break
 
