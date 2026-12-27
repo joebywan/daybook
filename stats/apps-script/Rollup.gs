@@ -827,36 +827,20 @@ function warnIfLarge_(ss, today) {
 
 // --- errors ---------------------------------------------------------------------------------------------------
 
-/** The hourly trigger (made by setup): see alertErrors_. */
+/**
+ * The hourly error email is gone (the owner, 2026-12-27: one known crash filled the inbox; the errors tab is read by
+ * a daily check instead). A deployment set up while it existed still has its hourly trigger, and a trigger whose
+ * function is missing fails every hour, which Apps Script emails about. So the function stays as the trigger's last
+ * run: it removes the trigger. setup() does the same.
+ */
 function errorAlert() {
-  alertErrors_(SpreadsheetApp.getActiveSpreadsheet());
+  dropErrorAlert_();
 }
 
-/**
- * Emails the owner the errors rows that arrived since the last email: one line each (when, install, version, puzzle,
- * the start of the trace), at most ALERT_LINES of them, and the sheet's link. A diagnostics screen sent from the web
- * arrives as rows whose trace starts "diagnostics <id> part i/n". Nothing new, no email. The last row emailed is kept in
- * a script property; rows taken away since (deleteInstall) only move it back. Returns how many rows it told of.
- */
-function alertErrors_(ss) {
-  var sheet = ss.getSheetByName('errors');
-  if (!sheet) return 0;
-  var props = PropertiesService.getScriptProperties();
-  var last = sheet.getLastRow();
-  var seen = Number(props.getProperty('errorsAlertedRow') || 1);
-  if (seen >= last) {
-    if (seen > last) props.setProperty('errorsAlertedRow', Math.max(last, 1));
-    return 0;
-  }
-  var rows = sheet.getRange(seen + 1, 1, last - seen, TABS.errors.headers.length).getValues();
-  var lines = rows.slice(0, ALERT_LINES).map(function (r) {
-    var trace = String(r[6]).replace(/\s+/g, ' ').slice(0, 240);
-    return r[0] + '  ' + String(r[1]).slice(0, 8) + '  ' + r[2] + ' ' + r[3] + (r[5] ? '  ' + r[5] : '') + '\n  ' + trace;
-  });
-  if (rows.length > ALERT_LINES) lines.push('... and ' + (rows.length - ALERT_LINES) + ' more.');
-  MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
-    'Daybook: ' + rows.length + ' new error row' + (rows.length === 1 ? '' : 's'),
-    lines.join('\n\n') + '\n\nThe errors tab: ' + ss.getUrl());
-  props.setProperty('errorsAlertedRow', last);
-  return rows.length;
+/** Removes every trigger that runs errorAlert, and the row marker its emails kept. Returns how many it removed. */
+function dropErrorAlert_() {
+  var old = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'errorAlert'; });
+  old.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  PropertiesService.getScriptProperties().deleteProperty('errorsAlertedRow');
+  return old.length;
 }

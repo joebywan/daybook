@@ -175,6 +175,7 @@ function load() {
       getScriptProperties: () => ({
         getProperty: (k) => (k in state.props ? state.props[k] : null),
         setProperty: (k, v) => { state.props[k] = String(v); },
+        deleteProperty: (k) => { delete state.props[k]; },
       }),
     },
     MailApp: { sendEmail: (to, subject, body) => state.mails.push({ to, subject, body }) },
@@ -185,6 +186,7 @@ function load() {
     Utilities: { formatDate: (d) => d.toISOString().slice(0, 10) },
     ScriptApp: {
       getProjectTriggers: () => state.triggers.slice(),
+      deleteTrigger: (t) => { state.triggers.splice(state.triggers.indexOf(t), 1); },
       newTrigger: (handler) => {
         const t = { handler, getHandlerFunction: () => handler };
         const b = {
