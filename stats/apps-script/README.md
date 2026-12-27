@@ -35,11 +35,9 @@ node --test
 5. **Run `setup()` once.** Choose `setup` in the function list at the top of the editor and press Run. Google asks for
    permission: Review permissions > the owner's account > Advanced > Go to Daybook analytics (unsafe) > Allow. (The
    warning is Google's for any script not verified by Google; this one is ours.) It asks for: this spreadsheet only,
-   triggers, sending email as you (the size warning and the error alerts), the menu, and your email address (where the warning goes).
+   triggers, sending email as you (the size warning), the menu, and your email address (where the warning goes).
    `setup` makes the tabs `plays`, `ui`, `sends`, `errors`, `daily` and `Dashboard`, removes the empty `Sheet1`, and adds
-   a daily trigger that runs `rollup` between 3 and 4 am Sydney time and an hourly one that runs `errorAlert` (an email
-   listing any `errors` rows that arrived since the last one: crash traces, and diagnostics screens a web player
-   sent). Running it again changes nothing.
+   a daily trigger that runs `rollup` between 3 and 4 am Sydney time. Running it again changes nothing.
 6. **Deploy the web app.** Deploy > New deployment > the gear next to "Select type" > Web app.
    - Description: `v1`
    - Execute as: **Me**
@@ -64,7 +62,7 @@ node --test
 Paste the changed files, save, then Deploy > Manage deployments > the pencil on the existing deployment > Version:
 **New version** > Deploy. The `/exec` URL stays the same. (Deploy > New deployment would make a new URL, which the
 app does not know.) A change to `rollup` alone needs no new deployment: triggers and menu items always run the saved
-code. A change that adds a trigger (as `errorAlert` did) needs `setup` run once more after saving.
+code. A change that adds a trigger needs `setup` run once more after saving.
 
 A new puzzle or UI event needs its id added to the lists at the top of `Code.gs` (the app's tests compare the puzzle
 list with `PuzzleRegistry`), then a new version deployed **before** the app release that sends it: until then, every
@@ -79,6 +77,10 @@ report holding it is dropped whole.
 - **Size:** the nightly rollup emails the owner, at most once a week, once the spreadsheet passes 2,000,000 cells
   (a spreadsheet holds 10 million). Then it is time for the rotation `docs/stats-reporting.md` describes under
   "Sheet size".
+- **Errors:** nothing emails the owner about new `errors` rows. An hourly email did from 20 to 27 December 2026 and was
+  taken out (one known crash filled the inbox); the owner's daily "Daybook repo grooming" scheduled task reads the tab
+  and says so only when something needs doing. A deployment from those days still has the hourly trigger: once this
+  code is pasted and saved, the trigger's next run removes it (`errorAlert` does nothing else now), as does `setup`.
 - **Failures:** Apps Script emails the owner when a trigger fails (the default notification), and Executions (left
   bar) lists every `doPost` and `rollup` run with its log. `doPost` logs any exception it swallowed as `doPost: ...`.
   If the web app cannot open the spreadsheet under the narrow `spreadsheets.currentonly` scope (the log says so), change

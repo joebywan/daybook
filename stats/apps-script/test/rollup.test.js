@@ -178,33 +178,22 @@ test('weeks start on Monday', () => {
   assert.equal(gs.weekOf_('2026-12-14'), '2026-12-14');
 });
 
-test('new errors rows email the owner once, hourly, and deleted rows do not confuse it', () => {
+test('the hourly error email is gone: its old trigger removes itself, and setup removes it too', () => {
   const { gs, ss, state } = load();
+  const hourly = () => gs.ScriptApp.newTrigger('errorAlert').timeBased().everyHours(1).create();
   gs.setup();
-  assert.deepEqual(state.triggers.map((t) => t.handler).sort(), ['errorAlert', 'rollup']);
+  assert.deepEqual(state.triggers.map((t) => t.handler), ['rollup']);
+  // A deployment from before: the trigger's next run takes it away, sends nothing, and leaves the nightly one.
+  hourly();
+  state.props.errorsAlertedRow = '7';
+  gs.appendRows_(ss.getSheetByName('errors'), gs.TABS.errors,
+    [['2026-12-20T06:00:00Z', '0123abcd-0000-4000-8000-000000000000', '1.55.420', 'web', '2026-12-20T05:59:00Z', '', 'boom']]);
+  gs.errorAlert();
+  assert.deepEqual(state.triggers.map((t) => t.handler), ['rollup']);
+  assert.equal(state.mails.length, 0);
+  assert.equal('errorsAlertedRow' in state.props, false);
+  gs.errorAlert(); // run by hand afterwards: nothing to do
+  hourly();
   gs.setup();
-  assert.equal(state.triggers.length, 2); // run again: no second trigger
-  const errors = ss.getSheetByName('errors');
-  const add = (trace) => gs.appendRows_(errors, gs.TABS.errors,
-    [['2026-12-20T06:00:00Z', '0123abcd-0000-4000-8000-000000000000', '1.55.420', 'web', '2026-12-20T05:59:00Z', '', trace]]);
-  assert.equal(gs.alertErrors_(ss), 0);
-  add('diagnostics 0123abcd part 1/2\nMozilla/5.0 ...');
-  add('kotlin.IllegalStateException: boom');
-  assert.equal(gs.alertErrors_(ss), 2);
-  assert.equal(state.mails.length, 1);
-  assert.match(state.mails[0].subject, /2 new error rows/);
-  assert.match(state.mails[0].body, /diagnostics 0123abcd part 1\/2 Mozilla/);
-  assert.match(state.mails[0].body, /IllegalStateException: boom/);
-  assert.match(state.mails[0].body, /docs\.google\.com/);
-  assert.equal(gs.alertErrors_(ss), 0); // nothing new: no email
-  assert.equal(state.mails.length, 1);
-  add('another');
-  assert.equal(gs.alertErrors_(ss), 1);
-  assert.match(state.mails[1].subject, /1 new error row$/);
-  // A deletion request takes rows away: the next new row is still told of.
-  gs.deleteInstall('0123abcd-0000-4000-8000-000000000000');
-  assert.equal(gs.alertErrors_(ss), 0);
-  add('after deletion');
-  assert.equal(gs.alertErrors_(ss), 1);
-  assert.match(state.mails[2].body, /after deletion/);
+  assert.deepEqual(state.triggers.map((t) => t.handler), ['rollup']);
 });
