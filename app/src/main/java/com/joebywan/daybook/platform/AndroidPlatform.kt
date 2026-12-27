@@ -41,6 +41,7 @@ import com.joebywan.daybook.data.KeyValueStore
 import com.joebywan.daybook.data.preferencesFile
 import com.joebywan.daybook.puzzles.PuzzleState
 import com.joebywan.daybook.stats.CrashReport
+import com.joebywan.daybook.stats.crashTrace
 import com.joebywan.daybook.stats.InstallSource
 import com.joebywan.daybook.stats.Stats
 import com.joebywan.daybook.stats.appVersionOf
@@ -463,15 +464,22 @@ fun restoreCanvas(canvas: androidx.compose.ui.graphics.Canvas, depth: Int) {
     overRestoreNoted = true
     try {
         val context = appContext ?: return
-        val trace = IllegalStateException("Over-restore absorbed in feelSquare (depth $depth)").stackTraceToString()
-        val line = listOf(System.currentTimeMillis().toString(), puzzleOnScreen, trace.take(Stats.MAX_TRACE))
-            .joinToString("\u0001") { it.replace('\u0001', ' ').replace('\u0002', ' ') }
-        File(context.filesDir, CRASH_FILE).appendText(line + "\u0002")
+        keepCrash(context, IllegalStateException("Over-restore absorbed in feelSquare (depth $depth)").stackTraceToString())
     } catch (_: Throwable) {
         // A report must never break drawing.
     }
 }
 
+
+/**
+ * Appends one trace to the crash file, led by the build it happened on: the report's `app` is the build that sends
+ * it, which after an update is not the one that crashed (the web does the same in `installCrashCapture`).
+ */
+private fun keepCrash(context: Context, trace: String) {
+    val line = listOf(System.currentTimeMillis().toString(), puzzleOnScreen, crashTrace(statsAppVersion(), trace))
+        .joinToString("\u0001") { it.replace('\u0001', ' ').replace('\u0002', ' ') }
+    File(context.filesDir, CRASH_FILE).appendText(line + "\u0002")
+}
 
 /**
  * Keeps an uncaught exception's trace in a file of its own, written there and then on the dying thread (the stores are
@@ -481,9 +489,7 @@ private fun installCrashHandler(context: Context) {
     val previous = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->
         try {
-            val line = listOf(System.currentTimeMillis().toString(), puzzleOnScreen, error.stackTraceToString().take(Stats.MAX_TRACE))
-                .joinToString("\u0001") { it.replace('\u0001', ' ').replace('\u0002', ' ') }
-            File(context.filesDir, CRASH_FILE).appendText(line + "\u0002")
+            keepCrash(context, error.stackTraceToString())
         } catch (_: Throwable) {
             // A crash report must never stop the crash reaching the system.
         }

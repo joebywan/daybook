@@ -12,9 +12,10 @@ prints it). That gives the release's function bodies one for one (checked agains
 functions, only the version string's differs) with a name section. The `optimized/daybook.wasm.map` is the unoptimized one
 copied, so it cannot decode a production offset.
 
-- [ ] **A row's `app` is the build that sent it, not the one that crashed.** The 1.55.444 rows are 1.55.442's crash (same
+- **A row's `app` is the build that sent it, not the one that crashed.** The 1.55.444 rows are 1.55.442's crash (same
   install, same trace, captured at 03:58 and sent after the update; decoded against 1.55.444 the frames are nonsense), and the
-  1.55.445 row was captured at 05:49, on 1.55.444. Keep the version with the trace when it is captured.
+  1.55.445 row was captured at 05:49, on 1.55.444. A trace now starts `build <version>`, written when it is captured (the
+  web since `f63d2be2`, Android through `keepCrash`): read that line, not the column.
 - [ ] **Touch input dies until a reload: Compose 1.13.0's `require(activeTouchPointersConsumedMoves.isEmpty())`** (1.55.450,
   5 rows, one install, 2026-12-22, after #592; `IllegalArgumentException` "Failed requirement." in `ComposeWindow.onPointerEvent`,
   inlined into the `initEvents` pointer callback). A `pointercancel` clears every active touch pointer but forgets the consumed

@@ -135,6 +135,9 @@ fun appVersionOf(name: String): String {
     return (parts + listOf("0", "0", "0")).take(3).joinToString(".") { it.ifEmpty { "0" } }
 }
 
+/** A trace as it is kept: led by the build it happened on, within the report's limit. */
+fun crashTrace(app: String, trace: String): String = "build $app\n$trace".take(Stats.MAX_TRACE)
+
 /** The report's `fontScale`. */
 fun fontScaleOf(scale: Float): String = when {
     scale <= 1.15f -> "1.0"
