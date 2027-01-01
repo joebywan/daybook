@@ -5,7 +5,9 @@ import androidx.compose.ui.geometry.Size
 import com.joebywan.daybook.core.BoardHighlight
 import com.joebywan.daybook.puzzles.GridView
 import com.joebywan.daybook.puzzles.MAX_ZOOM
+import com.joebywan.daybook.puzzles.BUTTON_ZOOM
 import com.joebywan.daybook.puzzles.highlightSpans
+import com.joebywan.daybook.puzzles.squareCentre
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -97,5 +99,20 @@ class NonogramZoomTest {
         val columnClue = BoardHighlight(strong = setOf(225 + 15 + 4)) // column 4's clue
         assertEquals((40f..50f) to null, highlightSpans(columnClue, 15, 15, u))
         assertNull(highlightSpans(BoardHighlight.None, 15, 15, u))
+    }
+
+    @Test
+    fun `the zoom button zooms about the square in hand, or the middle, and keeps it in view`() {
+        // A 15x15 grid of 20-pixel squares fills the 300-pixel box.
+        assertEquals(Offset(150f, 150f), squareCentre(null, 15, 15, 20f))
+        assertEquals(Offset(290f, 10f), squareCentre(14, 15, 15, 20f))
+        for (cell in listOf(null, 0, 14, 112, 224)) {
+            val at = squareCentre(cell, 15, 15, 20f)
+            val v = GridView().zoomedBy(BUTTON_ZOOM, at, box)
+            assertEquals(BUTTON_ZOOM, v.scale, 0.001f)
+            assertCovers(v)
+            val drawn = v.drawn(at)
+            assertTrue("square $cell left the view: $drawn", drawn.x in 0f..box.width && drawn.y in 0f..box.height)
+        }
     }
 }

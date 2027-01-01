@@ -7,7 +7,7 @@ Pick Fill or Cross under the board and tap squares; double-tap or long-press for
 
 A cross just means "empty": it is a note to yourself and never counts against you.
 
-On a big board, pinch to zoom in. Zoomed in, a drag moves around the board instead of sweeping, and the corner button shows the whole board again. On the web, Ctrl and the wheel zoom too.
+On a big board, pinch or tap the corner button to zoom in. Zoomed in, a drag moves around the board instead of sweeping, and the corner button shows the whole board again. On the web, Ctrl and the wheel zoom too.
 
 On a keyboard, the arrows move, F fills, X crosses, Space cycles, and Backspace clears. Shift and an arrow carries a mark along.
 

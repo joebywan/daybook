@@ -254,8 +254,10 @@ into every seed: never rename it.
   The others show no count on purpose: their clues are not the drag's size, and Thermometers fills from the bulb, so the
   squares swept are not the squares that change.
 - **Hard and Expert zoom** (`NonogramZoom.kt`, the owner's design): pinch zooms (to 2.5x); zoomed in, one finger pans and a
-  tap still marks, so sweeping is for the whole board; a corner button (in the empty corner above the row clues) fits the
-  board again. Clues stay pinned to the edges and keep their size. The view (`GridView`) is `remember`, never state: a
+  tap still marks, so sweeping is for the whole board; a corner button (in the empty corner above the row clues, always
+  shown on a board that zooms, so the zoom can be found: issue #612) zooms in 2x about the square in hand (`BUTTON_ZOOM`,
+  `squareCentre`; it costs the board no room, where Arrows' text line would take 36dp) and, zoomed, fits the board again.
+  Clues stay pinned to the edges and keep their size. The view (`GridView`) is `remember`, never state: a
   hint glides to what it names, a solve to the whole board. Read on the Initial pass, so a second finger cancels a sweep
   already begun (nothing is emitted before lift). Ctrl+wheel zooms on the web. Expert squares unzoomed were 16-19dp; a
   12x18 board was rendered and dropped (bigger on tall phones, smaller on short ones and on its side).
