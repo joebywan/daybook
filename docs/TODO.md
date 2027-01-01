@@ -407,9 +407,6 @@ Shikaku, Dominoes and LITS; Mosaic has its own judge
     own pins; leaving out only helps a player who finds the mark.
   - The mark on a level tile is an icon with no words beside it; the launch notice and Settings explain it. If few players
     find it, offer it where they give up: on the play screen of a level board left unsolved twice, or on the way back to Home.
-  - A replacement can arrive on a harder tier than the board it replaces (nearest score wins: Crossword Standard becomes
-    Mate Hard), which in levels 1-5 may be a newcomer's first Hard board. If that reads badly, prefer the same tier inside
-    some score distance.
 - **Sets is probably underrated in deal 3's spread.** What makes it hard is finding a set among the cards, which a hint walk
   of three or four steps cannot see (`docs/LEVELS_SPEC.md`, "Level difficulty"). Solve times by tier would settle it; a
   re-rating ships as a new deal.

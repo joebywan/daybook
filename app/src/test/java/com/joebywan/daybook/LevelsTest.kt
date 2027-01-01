@@ -416,9 +416,12 @@ class LevelsTest {
         val shikaku = listOf(board("shikaku", Difficulty.STANDARD)) + level.drop(1)
         assertEquals("pointers" to Difficulty.STANDARD, swappedIds(shikaku, setOf("shikaku"))[0])
         assertEquals("tents" to Difficulty.STANDARD, swappedIds(shikaku, setOf("shikaku", "pointers"))[0])
-        // The tier moves when another puzzle's other tier is nearer: mini Standard is 364, chess Hard 350 (14), tower Standard 333 (31).
+        // Never a higher tier: mini Standard is 364 and chess Hard 350 is nearest (14), but the replacement is tower Standard 333 (31).
         val mini = listOf(board("mini", Difficulty.STANDARD)) + level.drop(1)
-        assertEquals("chess" to Difficulty.HARD, swappedIds(mini, setOf("mini"))[0])
+        assertEquals("tower" to Difficulty.STANDARD, swappedIds(mini, setOf("mini"))[0])
+        // A lower tier may be nearer: chess Expert is 642, mini Hard 634 (8), ahead of every Expert (the next gentlest is pointers, 718).
+        val chess = listOf(board("chess", Difficulty.EXPERT)) + level.drop(1)
+        assertEquals("mini" to Difficulty.HARD, swappedIds(chess, setOf("chess"))[0])
         // A replacement already in the level is never taken: with sets in the level, target goes to pipes.
         val withSets = listOf(level[0], board("sets", Difficulty.HARD)) + level.drop(2)
         assertEquals("pipes" to Difficulty.STANDARD, swappedIds(withSets, setOf("target"))[0])
@@ -468,6 +471,25 @@ class LevelsTest {
                 assertEquals(kept, Levels.swapped(level, plan, Levels.swapsFor(plan, out, Levels.POOL, setOf(kept))).first().puzzleId)
             }
         }
+    }
+
+    @Test
+    fun `no swap ever raises a board's tier`() {
+        val lists = listOf(
+            setOf("target"), setOf("mini"), setOf("target", "sudoku", "mini", "chess"), Levels.POOL.filterIndexed { i, _ -> i % 2 == 0 }.toSet(),
+            Levels.POOL.filterIndexed { i, _ -> i % 3 != 0 }.toSet(), Levels.POOL.drop(5).take(Levels.POOL.size - Levels.MIN_IN).toSet(),
+            Levels.POOL.takeLast(Levels.POOL.size - Levels.MIN_IN).toSet(),
+        )
+        var swaps = 0
+        for (level in 1..Levels.SPREAD_LEVELS) {
+            val plan = Levels.plan(level, Levels.POOL.size, 3)
+            for (out in lists) for (s in Levels.swapsFor(plan, out, Levels.POOL)) {
+                val was = plan.first { it.puzzleId == s.out }.difficulty
+                assertTrue("level $level: ${s.out} $was gave way to ${s.id} ${s.tier}", s.tier <= was)
+                swaps++
+            }
+        }
+        assertTrue("the lists must bite: $swaps swaps", swaps > 500)
     }
 
     @Test

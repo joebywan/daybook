@@ -363,7 +363,9 @@ and the web parity check did not move). Leaving out is a swap laid over the plan
   earlier swaps of the same level included;
 - when the board and a candidate both have a measured score (`LevelSpread.SCORE`), the replacement is the candidate and tier
   whose score is nearest the board's, so the level stays about as hard; ties go to the earlier id in `POOL`, then the lower
-  tier. The tier can therefore change: Crossword Standard (364) gives way to Mate Hard (350), not Codebreaker Standard (333);
+  tier. Only tiers at or below the board's own are considered: a swap is stored for good, and nearest alone would turn
+  Crossword Standard (364) into Mate Hard (350), a newcomer's first Hard board in levels 1-5. It becomes Codebreaker
+  Standard (333). A lower tier can still win (Mate Expert 642 gives way to Crossword Hard 634);
 - a puzzle with no score (past `LevelSpread.RANKED`) keeps its tier and takes the first candidate in `POOL` order, one
   without a score if there is one; a scored board with no scored candidate keeps its tier and takes the first candidate;
 - with no candidate at all the board stays (reachable only by a level opened at pool 25 with most of those 25 left out);

@@ -187,7 +187,9 @@ object Levels {
      * The swaps that take every [leftOut] puzzle out of [boards], except those in [keep] (solved in the level already).
      * A replacement comes from [pool] (the level's own, in [POOL] order), is not left out and not in the level. Where
      * the board and a candidate both have a measured score ([LevelSpread]), it is the candidate and tier scoring nearest
-     * the board, so the level stays about as hard; ties go to the earlier in [pool], then the lower tier. A board with
+     * the board, so the level stays about as hard; ties go to the earlier in [pool], then the lower tier. The tier is
+     * never higher than the board's own: a swap is stored for good, and must not hand a newcomer a Hard board in place
+     * of a Standard one. A board with
      * no score keeps its tier and takes the first candidate, one without a score if there is one; so does a scored board
      * when no candidate has a score. With no candidate at all the board stays. No `Rng`, and [leftOut] and [keep] are
      * only ever asked `in`, so their order cannot matter.
@@ -200,7 +202,7 @@ object Levels {
             val scored = candidates.filter { it in score }
             val s = score[b.puzzleId]?.get(b.difficulty.ordinal)
             val pick = if (s != null && scored.isNotEmpty()) {
-                scored.flatMap { c -> Difficulty.entries.map { c to it } }
+                scored.flatMap { c -> Difficulty.entries.filter { it <= b.difficulty }.map { c to it } }
                     .minByOrNull { (c, t) -> kotlin.math.abs(score.getValue(c)[t.ordinal] - s) } // the first of equals: pool order, then tier
             } else {
                 ((if (s == null) candidates.firstOrNull { it !in score } else null) ?: candidates.firstOrNull())?.let { it to b.difficulty }

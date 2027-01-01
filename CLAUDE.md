@@ -1301,7 +1301,7 @@ Spec and what was built: `docs/LEVELS_SPEC.md`. `core/Levels.kt` (the plan), `Se
 - **A puzzle can be left out of Levels** (issue #613; players who quit Levels mostly quit on one board of a puzzle they
   barely play). The list is the `levels_left_out` key set and **never reaches `Levels.plan`, `spread`, a deck or an `Rng`**:
   with nothing left out every plan, seed and pin is what it was. `Levels.swapsFor` (pure; nearest `LevelSpread` score, ties
-  to the earlier in `POOL` then the lower tier; an unscored puzzle keeps its tier) turns the list into `LevelSwap`s, stored
+  to the earlier in `POOL` then the lower tier, **never a higher tier than the board replaced**; an unscored puzzle keeps its tier) turns the list into `LevelSwap`s, stored
   on the level as a **fourth field** (`"n|poolSize|deal|cages>pipes:S,target>snap:H"`; an old deal-1 entry gets its deal
   written out) and laid over the plan by `LevelProgress.plan`. Written by `openLevel` and by `ProgressStore.leaveOut` for the
   current level's unsolved boards only; a level not yet opened shows the swap from the list (`LevelProgress.swapsOf`), which
