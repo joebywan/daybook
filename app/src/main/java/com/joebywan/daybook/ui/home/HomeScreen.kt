@@ -329,7 +329,12 @@ fun HomeScreen(
                     )
                 }
             }
-            if (mode != LaunchMode.TRAINING) resumeShown?.let { (puzzle, tier) -> item { ContinueRow(puzzle, tier, Modifier) { onContinue(puzzle.id) } } }
+            if (mode != LaunchMode.TRAINING) resumeShown?.let { (puzzle, tier) ->
+                // A level board whose puzzle was just left out of Levels (issue #613) has no game to continue. The row is
+                // held since the first touch, so it keeps its room, empty, until the next visit: nothing moves under a finger.
+                val gone = mode == LaunchMode.LEVELS && levels.plan(levels.current).none { it.puzzleId == puzzle.id }
+                item { ContinueRow(puzzle, tier, if (gone) Modifier.alpha(0f) else Modifier) { if (!gone) onContinue(puzzle.id) } }
+            }
             if (mode == LaunchMode.LEVELS) item {
                 // The level's draw order, not the arranged one: a level is a set the player is given, in the order dealt.
                 LevelGrid(levels, levels.current, onPlay = onLaunch, onAllLevels = onLevels, height = gridHeight, inProgress = inProgress, onLeaveOut = onLeaveOut)
