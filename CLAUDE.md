@@ -51,8 +51,7 @@ any step of the technique being reached (`MoveDrill(next, every)`), never the st
 tap turns a tile a quarter at a time, so the step's tile is never wrong on its way round; Mosaic's `MosaicDrill` applies
 the same rule to a fill, judged by one search question, and a fill that keeps the limit outside the technique gets
 `Course.aside`'s note and locks the board, never silence; a right move is explained and outlined as the move the player
-made, `Course.made`, in every course, Chess's other keys and Pipes' other tiles included), plus the course's `wrong` for a lost board or a note the teacher
-never reads that no answer keeps (Mines' mine, Tents' grass, Lamps' cross), a play-on move that is a right part of an unfinished instance shows "Right so far: k of n" (`Course.progress`, `MoveDrill(view)`; never a verdict, never which squares are left), a wrong verdict held `settleMillis` where a
+made, `Course.made`, in every course, Chess's other keys and Pipes' other tiles included), plus the course's `wrong` for a lost board (Mines' mine; Tents' grass and Lamps' cross on a square the answer needs are the teacher's own mistakes now), a play-on move that is a right part of an unfinished instance shows "Right so far: k of n" (`Course.progress`, `MoveDrill(view)`; never a verdict, never which squares are left), a wrong verdict held `settleMillis` where a
 move passes through a wrong state (Mambo's sun is a moon first); found practices cached per session; a course whose
 `generate` can ship an unproved board passes its `generateVerified` as `Course.generate`, so practices skip that seed;
 `ui/training/`; its own
@@ -363,7 +362,7 @@ board, walkthrough, motif). `id = "tents"` is hashed into every seed: never rena
 - **A board ships only if the ladder finishes it** (`TentsLogic.deduce`) and `countSolutions` proves one answer; `TentsOracle` (walks the trees) is the
   independent check. No fallback in a year of seeds per tier, so hints never fall back on a generated board.
   `lastResort` is the first seed from 1 whose first draw passes everything, so it is proved and gated too.
-- **`solved` checks the rules**; a mistake is a tent the stored answer lacks, sound because the board has one answer. Crosses are notes.
+- **`solved` checks the rules**; a mistake is a tent the stored answer lacks, then the player's own grass (`marks`, never the derived `seen`) on a square the answer pitches a tent on (issue #610: a mis-tapped grass went unflagged and the hints pointed at a square the player thought settled), sound because the board has one answer. Grass is otherwise a note, never read as knowledge.
 - A tap lays grass (a note), a double tap or a long press a tent (one move; Kings' crown is the same); a tap on a tent removes it. **The grass a tent sprouts is derived, not stored** (`TentsState.seen`, as Kings' crosses), so removing a tent takes it away and the player's own grass in `marks` is never touched; a saved game from before keeps its stored grass as the player's. A drag lays grass on empty squares only, one move on lift. Highlight indices: squares `0 until n*n`, row clue `n*n+r`, column clue `n*n+n+c`.
 
 ## Regions (region digits, no touching repeats)
@@ -910,8 +909,8 @@ to a wall), no lamp lights another, and a numbered wall touches exactly that man
   first lamp among an unlit square's sources: a partition, no budget) proves it again; `LampsOracle` (test: one row run at
   a time, no propagation) is the independent check. No day of a year reaches `lastResort` (a fixed board per tier, accepted
   by a test), so hints never fall back on a daily board.
-- **`solved` checks the rules**; a mistake is a lamp the one answer lacks. Crosses are notes, never read by the rules or
-  the teacher. What is lit, clashing lamps and broken numbers (over, or out of reach with crosses ignored) are derived; the
+- **`solved` checks the rules**; a mistake is a lamp the one answer lacks, then a cross on a square the answer has a lamp on (issue #610). Crosses are
+  otherwise notes, never read by the rules or as the teacher's knowledge. What is lit, clashing lamps and broken numbers (over, or out of reach with crosses ignored) are derived; the
   last two turn red after a 1 s settle. Lit squares are a static Amber wash, so reduced motion has nothing to still.
 - Input is Kings' and Tents': tap a cross, double-tap a lamp, tap a lamp to take it away, drag crosses (one state on lift).
   Keyboard: L or Enter lamp, X or Space cross, Backspace clears. Highlight indices are squares (`highlightGrid`).

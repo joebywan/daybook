@@ -11,8 +11,8 @@ import com.joebywan.daybook.core.plural
  *
  * [deduce] is handed what the player can see (trees, clues, their marks) and nothing else, so a step it
  * explains cannot lean on the stored answer. The answer is read only in [teach]: to find a tent mark that
- * no answer keeps (sound because a shipped board has one answer, as Inequality's) and for [FALLBACK], which
- * says openly that it points at the answer.
+ * no answer keeps, or the player's own grass on a square the answer pitches a tent on (sound because a shipped
+ * board has one answer, as Inequality's), and for [FALLBACK], which says openly that it points at the answer.
  *
  * It mirrors [TentsLogic.deduce]: the same five rules, but one fact (a tent, or a group of squares to cross
  * out) at a time, in this order, restarting after each:
@@ -90,7 +90,7 @@ internal object TentsTeacher {
             applyTo = { now -> step.targets.fold(now as TentsState) { acc, i -> acc.withMark(i, v) } },
             reachedBy = { now ->
                 val t = now as TentsState
-                if (mistake) step.targets.all { t.marks[it] != TENT } else step.targets.all { t.seen[it] == v }
+                if (mistake) step.targets.all { t.marks[it] != TENT && !(t.marks[it] == GRASS && t.solution[it]) } else step.targets.all { t.seen[it] == v }
             },
         )
     }
@@ -99,7 +99,11 @@ internal object TentsTeacher {
 
     private fun mistake(s: TentsState): Step? {
         val n = s.size
-        val wrong = s.marks.indices.firstOrNull { s.marks[it] == TENT && !s.solution[it] } ?: return null
+        val wrong = s.marks.indices.firstOrNull { s.marks[it] == TENT && !s.solution[it] }
+            // The player's own grass (never the grass a tent sprouts) where the one answer has a tent (issue #610).
+            ?: return s.marks.indices.firstOrNull { s.marks[it] == GRASS && s.solution[it] }?.let {
+                Step(MISTAKE, 0, setOf(it), setOf(it), emptySet(), "Check this grass.", "A tent has to go on this square, so it can't be grass. Tap it to clear it.")
+            }
         val tents = s.marks.map { it == TENT }
         fun step(why: String, cited: Set<Int>) =
             Step(MISTAKE, 0, setOf(wrong), setOf(wrong), cited, "Check this tent.", "$why Tap it to clear it.")

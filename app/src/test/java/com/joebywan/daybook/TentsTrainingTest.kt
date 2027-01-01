@@ -104,10 +104,10 @@ class TentsTrainingTest {
                 val free = Rungs(b).free
                 // A tent outside the answer is the teacher's mistake.
                 assertEquals(false, TentsTraining.judge(p, b.withMark(free.first { !b.solution[it] }, TentsLogic.TENT)))
-                // Grass on the answer's tent is wrong here, though the game's hints read grass as notes.
+                // Grass on the answer's tent is the teacher's mistake too (issue #610).
                 free.firstOrNull { b.solution[it] }?.let { tent ->
                     val grassed = b.withMark(tent, TentsLogic.GRASS)
-                    assertNull("the game's hint does not call it a mistake", Tents.teach(grassed)?.takeIf { it.mistake })
+                    assertEquals(true, Tents.teach(grassed)?.mistake)
                     assertEquals(false, TentsTraining.judge(p, grassed))
                 }
                 // One square of several is on the way: neither.
