@@ -1297,6 +1297,17 @@ Spec and what was built: `docs/LEVELS_SPEC.md`. `core/Levels.kt` (the plan), `Se
   (`DAYBOOK_LEVEL_DIFFICULTY=1`) and as frozen as `GENTLE`: rewriting it moves every deal-3 plan, opened ones too, so a new
   measurement (or ranking a new puzzle into 1-100) is a new deal. A puzzle appended to `POOL` joins deal 3 from level 101,
   where decks and the curve take over.
+- **A puzzle can be left out of Levels** (issue #613; players who quit Levels mostly quit on one board of a puzzle they
+  barely play). The list is the `levels_left_out` key set and **never reaches `Levels.plan`, `spread`, a deck or an `Rng`**:
+  with nothing left out every plan, seed and pin is what it was. `Levels.swapsFor` (pure; nearest `LevelSpread` score, ties
+  to the earlier in `POOL` then the lower tier; an unscored puzzle keeps its tier) turns the list into `LevelSwap`s, stored
+  on the level as a **fourth field** (`"n|poolSize|deal|cages>pipes:S,target>snap:H"`; an old deal-1 entry gets its deal
+  written out) and laid over the plan by `LevelProgress.plan`. Written by `openLevel` and by `ProgressStore.leaveOut` for the
+  current level's unsolved boards only; a level not yet opened shows the swap from the list (`LevelProgress.swapsOf`), which
+  is what opening it stores. A done level and a solved board never change; `bringBack` edits the list alone. At least
+  `Levels.MIN_IN` (10) stay in. The mark is on each unsolved tile of the current level (`LevelGrid`, drawn over the tile),
+  the switches in Settings' "Puzzles in Levels" (`ui/settings/LevelsPuzzles.kt`). On screen it is "Leave out of Levels" and
+  "Bring back", never "dislike". No stats event yet (`docs/TODO.md`).
 - **A level board's seed and tier come from its level's stored plan**, never from the route or the full pool, so the play route waits
   for `levelProgress` to load; open a level through `playLevel` (it calls `openLevel` first).
 - **Everything about progress is derived** (`LevelProgress.of`): the current level, done levels, "Level N done" on home. Nothing pops up.

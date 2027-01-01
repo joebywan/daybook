@@ -89,6 +89,8 @@ In `ProgressStore` (`KeyValueStore.PROGRESS`). New keys only; nothing already on
 
 - `levels` — a string set, one entry per level the player has opened: `"n|poolSize"`, or `"n|poolSize|deal"` since deal 2
   (see "Deal 2" below; an entry without a deal is deal 1).
+  Since leaving out (below) an entry may carry a fourth field, its swaps: `"n|poolSize|deal|cages>pipes:S,target>snap:H"`.
+- `levels_left_out` — a string set: the puzzle ids the player has left out of Levels. Empty by default.
 - `level_solves` — a string set, one entry per board solved in a level: `"n|puzzleId|seconds|hints"`.
 - Derived, never stored: the current level is the lowest opened level that is not done, else the highest done plus one. A level
   is done when all five of its plan's puzzle ids have a solve. Level 1 is open from the start.
@@ -344,6 +346,60 @@ the mean of that and the tier (Standard 0, Hard 500, Expert 1000). Sorted by Sta
 | Codebreaker (`tower`) | 10 / 1.00 / 29% | 665, **333** | 10 / 1.00 / 33% | 676, **588** | 12 / 1.00 / 36% | 710, **855** |
 | Crossword (`mini`) | 13 / 1.00 / 45% | 728, **364** | 17 / 1.00 / 54% | 768, **634** | 24.5 / 1.00 / 61% | 833, **917** |
 <!-- level-difficulty:end -->
+
+## Leaving a puzzle out (issue #613)
+
+**Why.** The stats showed players who stopped playing Levels mostly stopped on one board they had opened and given up on
+(20 of 28), usually a puzzle they barely play anywhere else; Target and Sudoku were 12 of the 20. The owner's decision: let
+a player leave a puzzle out of Levels and deal their levels from the rest.
+
+**The rule.** A plan stays a pure function of `(level, poolSize, deal)`. The left-out list never reaches `Levels.plan`, the
+spread, a deck or an `Rng`; with nothing left out every plan, seed and pin is byte for byte what it was (`LevelsTest`'s pins
+and the web parity check did not move). Leaving out is a swap laid over the plan and stored with the level.
+
+**The swap** (`Levels.swapsFor`, pure). For each board of the level whose puzzle is left out and not solved in that level:
+
+- candidates are the level's pool (`POOL.take(poolSize)`) less the left-out puzzles and less what is in the level already,
+  earlier swaps of the same level included;
+- when the board and a candidate both have a measured score (`LevelSpread.SCORE`), the replacement is the candidate and tier
+  whose score is nearest the board's, so the level stays about as hard; ties go to the earlier id in `POOL`, then the lower
+  tier. The tier can therefore change: Crossword Standard (364) gives way to Mate Hard (350), not Codebreaker Standard (333);
+- a puzzle with no score (past `LevelSpread.RANKED`) keeps its tier and takes the first candidate in `POOL` order, one
+  without a score if there is one; a scored board with no scored candidate keeps its tier and takes the first candidate;
+- with no candidate at all the board stays (reachable only by a level opened at pool 25 with most of those 25 left out);
+- the replacement's seed is `SeedHash.level(level, id, tier)`, as every level board's. No `Rng`, and the list is only ever
+  asked `in`, so no hash order is read.
+
+**Stored on the level.** A fourth field after `"n|poolSize|deal"`: the swaps, comma separated, each `out>in:T` with the
+tier's first letter (`cages>pipes:S,target>snap:H`), applied in order (`Levels.swapped`). An old two-field entry gets its
+deal written out (`1|25|1|...`) so the fourth field is always the swaps. `LevelProgress.of` reads two to four fields; a swap
+that does not read (an unknown id, a bad tier, a replacement already in the level) is dropped and the level kept.
+`LevelProgress.plan` lays the swaps over the plan, so `board()`, `solved`, `done`, the screens, the share card and the play
+route all see the swapped level. A level that is not opened yet has no entry, so it shows the swaps today's list asks for
+(`swapsOf`); opening it stores exactly those.
+
+**When swaps are written.**
+
+- `openLevel`: a level opened for the first time stores a swap for every left-out puzzle in its plan.
+- `ProgressStore.leaveOut`: the puzzle joins the list; then, if the current level is opened and not done, every left-out
+  board of it that is not solved is swapped and the level's entry rewritten (one entry a level). Two keys, two writes, the
+  list first: stopped between them nothing is lost, and asking again mends it. The saved game on a swapped board is cleared;
+  a route still pointing at it finds no board (`LevelProgress.board` is null) and goes home.
+- Never a done level, never a board solved in its level.
+- `bringBack` takes the puzzle off the list and nothing else. Stored swaps stay, so a finished level cannot come undone; the
+  puzzle is dealt again from the next level opened.
+
+**The floor.** At least `Levels.MIN_IN` = 10 pool puzzles stay in. The store refuses below it, the tile's question says why,
+and Settings holds the switches that are still on.
+
+**Screens.** Each unsolved tile of the current level (Home's Levels mode and the level's own page) has a small circled
+minus in its top corner, drawn over the tile in a 40dp target so nothing is laid out for it. It asks "Leave Target out of
+Levels? Another puzzle takes its place. You can bring it back in Settings." Confirmed, the replacement is in the tile's place
+at once. This is where a player who backed out of a board they gave up on lands. Settings has "Puzzles in Levels": the
+pool's puzzles in the home grid's order, a switch each. The words are "Leave out of Levels" and "Bring back".
+
+**Not done.** No stats event or settings field: the report is a contract with the hand-deployed Apps Script, which drops a
+report it does not know. Moving Target out of level 1 would be a new deal. Both are in `docs/TODO.md`.
 
 ## Open questions for the owner
 
