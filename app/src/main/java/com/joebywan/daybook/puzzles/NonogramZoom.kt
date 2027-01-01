@@ -33,6 +33,14 @@ internal const val MAX_ZOOM = 2.5f
 /** Boards this wide or more zoom (Nonogram's and Arrows'); the small ones and their walkthroughs never do. */
 internal const val ZOOM_FROM_WIDTH = 10
 
+/** How far the corner button zooms in: Expert's 16dp squares to about 33dp. */
+internal const val BUTTON_ZOOM = 2f
+
+/** The middle of square [cell] of a [width] x [height] grid of [unit]-pixel squares; of the grid, with no square. */
+internal fun squareCentre(cell: Int?, width: Int, height: Int, unit: Float): Offset =
+    if (cell == null) Offset(width * unit / 2f, height * unit / 2f)
+    else Offset((cell % width + 0.5f) * unit, (cell / width + 0.5f) * unit)
+
 /**
  * How the grid is shown in its box: [scale] 1 is the whole grid; [offset] is where its top-left
  * sits, in pixels, so it is never above zero and never far enough left or up to show past an edge; [max] is
