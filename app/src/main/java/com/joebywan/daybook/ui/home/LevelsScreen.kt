@@ -166,12 +166,16 @@ internal fun LevelGrid(
                     }
                     if (offer && puzzle.id !in solved) {
                         Box(
-                            Modifier.align(Alignment.TopEnd).size(LEAVE_OUT_TARGET).clip(CircleShape).clickable { asking = puzzle },
-                            contentAlignment = Alignment.Center,
+                            Modifier.align(Alignment.TopEnd).size(LEAVE_OUT_TARGET).clip(RoundedCornerShape(18.dp)).clickable { asking = puzzle },
+                            // The picture sits in the tile's own corner, clear of the motif, whose corner the target overlaps.
+                            contentAlignment = Alignment.TopEnd,
                         ) {
                             // Classic's tile is the surface; Arcade's carries its own ink.
                             val ink = if (classicLook()) scheme.onSurfaceVariant else ArcadeBoard.tile(Color(puzzle.accent), BoardHues.isDark(scheme)).ink
-                            Icon(Icons.Default.RemoveCircleOutline, "Leave ${puzzle.displayName} out of Levels", tint = ink.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.RemoveCircleOutline, "Leave ${puzzle.displayName} out of Levels", tint = ink.copy(alpha = 0.85f),
+                                modifier = Modifier.padding(3.dp).size(16.dp),
+                            )
                         }
                     }
                 }
