@@ -95,6 +95,8 @@ fun SettingsScreen(
     onTestPuzzles: (Boolean) -> Unit = {},
     whosWhoAutoSolve: Boolean = true,
     onWhosWhoAutoSolve: (Boolean) -> Unit = {},
+    dragHandLeft: Boolean = false,
+    onDragHandLeft: (Boolean) -> Unit = {},
     restPrompt: Boolean = true,
     onRestPrompt: (Boolean) -> Unit = {},
     /** Opens the screen break (`ui/play/ScreenBreakScreen.kt`) over Settings. */
@@ -143,6 +145,7 @@ fun SettingsScreen(
             item { LookSetting(look, onLook) }
             item { AccessibilityHeading() }
             item { MotionSetting(motionChoice, onMotionChoice) }
+            item { DragHandSetting(dragHandLeft, onDragHandLeft) }
             item {
                 SettingSwitch(
                     title = "Vibration",
@@ -272,6 +275,35 @@ private fun MotionSetting(choice: MotionChoice, onChoice: (MotionChoice) -> Unit
             label = { it.label },
             verticalPadding = 7.dp,
             onSelect = onChoice,
+            track = scheme.background,
+        )
+    }
+}
+
+/** The hand the player drags with: the drag count (`ui/DragAim.kt`) keeps to the other side of the finger. */
+@Composable
+private fun DragHandSetting(left: Boolean, onLeft: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .card(scheme.surface)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column {
+            CardText(
+                "Drag hand",
+                "The hand you drag with. The count shown while you drag sits on the other side of your finger.",
+            )
+        }
+        SegmentedControl(
+            modifier = Modifier,
+            options = listOf(true, false),
+            selected = left,
+            label = { if (it) "Left" else "Right" },
+            verticalPadding = 7.dp,
+            onSelect = onLeft,
             track = scheme.background,
         )
     }

@@ -33,6 +33,12 @@ fun aimTint(accent: Color): Color = accent.copy(alpha = AIM_ALPHA)
 val FINGER_CLEAR = 40.dp
 
 /**
+ * The hand the player drags with (Settings' "Drag hand", the `drag_hand` launch preference, right unless they say
+ * left; issue #611). A global `DaybookApp` sets, as `WhosWhoGraphLogic.autoSolve` is; [DragCount] alone reads it.
+ */
+var dragHandLeft = false
+
+/**
  * Tints the row and column of square [at] (null: nothing) over everything this node draws, its children
  * included. The node must be exactly the [cols] x [rows] grid. The crossing square is tinted once.
  */
@@ -67,7 +73,7 @@ fun BoxScope.DragCount(count: Int, finger: Offset, down: Boolean) {
     Canvas(Modifier.matchParentSize()) {
         val pad = Offset(12.dp.toPx(), 4.dp.toPx())
         val pill = Size(maxOf(label.size.width + 2 * pad.x, label.size.height + 2 * pad.y), label.size.height + 2 * pad.y)
-        val at = dragCountAt(finger, pill, size, FINGER_CLEAR.toPx(), down)
+        val at = dragCountAt(finger, pill, size, FINGER_CLEAR.toPx(), down, dragHandLeft)
         drawRoundRect(scheme.inverseSurface, at, pill, CornerRadius(pill.height / 2f))
         drawText(label, scheme.inverseOnSurface, at + Offset((pill.width - label.size.width) / 2f, pad.y))
     }
@@ -77,12 +83,15 @@ fun BoxScope.DragCount(count: Int, finger: Offset, down: Boolean) {
  * Where a [pill] of [box] goes beside a finger at [finger] (top-left), at least [clear] from it. The hand
  * comes from below, so above the finger if there is room and the drag runs across ([down] false: above a
  * drag heading down or up it would cover the squares the finger is heading for); else beside it, on the
- * side with more room, its foot level with the finger. Never below: that is under the hand.
+ * side away from the hand (left of a right hand's finger, right of a left hand's: [leftHand]) unless the pill
+ * has no room there, its foot level with the finger. Never below: that is under the hand.
  */
-fun dragCountAt(finger: Offset, pill: Size, box: Size, clear: Float, down: Boolean = false): Offset {
+fun dragCountAt(finger: Offset, pill: Size, box: Size, clear: Float, down: Boolean = false, leftHand: Boolean = false): Offset {
     fun x(at: Float) = at.coerceIn(0f, maxOf(0f, box.width - pill.width))
     val above = finger.y - clear - pill.height
     if (!down && above >= 0f) return Offset(x(finger.x - pill.width / 2f), above)
-    val left = finger.x > box.width / 2f
+    val roomLeft = finger.x - clear - pill.width >= 0f
+    val roomRight = finger.x + clear + pill.width <= box.width
+    val left = if (leftHand) !roomRight else roomLeft
     return Offset(if (left) finger.x - clear - pill.width else finger.x + clear, maxOf(0f, finger.y - pill.height))
 }

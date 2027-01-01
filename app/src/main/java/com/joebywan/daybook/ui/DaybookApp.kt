@@ -357,6 +357,8 @@ private fun DaybookScreens(
     val (testPuzzles, setTestPuzzles) = rememberPref(launchPrefs.showTestPuzzles, false, launchPrefs::setShowTestPuzzles)
     val (whosWhoAuto, setWhosWhoAuto) = rememberPref(launchPrefs.whosWhoAutoSolve, true, launchPrefs::setWhosWhoAutoSolve)
     WhosWhoGraphLogic.autoSolve = whosWhoAuto
+    val (dragLeft, setDragLeft) = rememberPref(launchPrefs.dragHandLeft, false, launchPrefs::setDragHandLeft)
+    dragHandLeft = dragLeft
     // The rest prompt (ui/play/RestPrompt.kt): the clock sees the app in use at each press, scroll and key (`seenInUse`
     // on the screens below), so time with no input reads as a gap. A solve past half an hour offers a screen break.
     val (restPrompt, setRestPrompt) = rememberPref(launchPrefs.restPrompt, true, launchPrefs::setRestPrompt)
@@ -709,6 +711,8 @@ private fun DaybookScreens(
             onTestPuzzles = setTestPuzzles,
             whosWhoAutoSolve = whosWhoAuto,
             onWhosWhoAutoSolve = setWhosWhoAuto,
+            dragHandLeft = dragLeft,
+            onDragHandLeft = setDragLeft,
             restPrompt = restPrompt,
             onRestPrompt = setRestPrompt,
             onScreenBreak = { RestClock.shared.ask(currentTimeMillis()); breakOpen = true },

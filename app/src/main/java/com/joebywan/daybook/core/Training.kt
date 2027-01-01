@@ -449,8 +449,7 @@ class PlacementDrill(
 class MoveDrill(
     override val settleMillis: Long = 0,
     /**
-     * Wrong besides the teacher's mistakes: a lost board (Mines' mine), or a note the teacher never reads that no answer
-     * keeps (Tents' grass, Lamps' cross where every answer has a lamp). The game's own hints are unchanged.
+     * Wrong besides the teacher's mistakes: a lost board (Mines' mine), or a slide that leaves Unblock's red car no nearer.
      */
     private val wrong: (PuzzleState) -> Boolean = { false },
     /**
