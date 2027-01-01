@@ -57,11 +57,11 @@ internal fun LevelsPuzzlesRow(puzzles: List<PuzzleType>, leftOut: Set<String>, o
             Column {
                 Text(
                     if (atFloor) "Levels needs at least ${Levels.MIN_IN} puzzles to deal from, so the rest stay in. Bring one back to leave another out."
-                    else "Switch a puzzle off to leave it out of Levels. Another puzzle takes its place. Levels you have finished stay as they are.",
+                    else "Switch a puzzle off to leave it out of Levels. Another takes its place. Finished levels stay as they are.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (atFloor) scheme.error else scheme.onSurfaceVariant,
-                    // Three lines either way at a phone's width, so the list under it does not jump at the floor.
-                    minLines = 3,
+                    // Room for the longer of the two at a phone's width, so the list under it does not jump at the floor.
+                    minLines = 4,
                 )
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
