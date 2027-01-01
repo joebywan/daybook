@@ -65,10 +65,10 @@ class LampsTeachingTest {
         for (d in Difficulty.entries) for (day in 0 until 40) {
             val s = board(day, d)
             var now = s
-            // Some correct lamps and some arbitrary crosses (notes, even wrong ones), in any order.
+            // Some correct lamps and some arbitrary crosses (notes; one on a lamp's square is a mistake, tested below), in any order.
             val lamps = s.solution.indices.filter { s.solution[it] == '1' }
             for (i in rng.shuffled(lamps).take(rng.nextInt(lamps.size + 1))) now = now.withMark(i, LampsLogic.LAMP_MARK)
-            for (i in rng.shuffled(s.walls.indices.filter { s.walls[it] == '.' && now.marks[it] == '.' }).take(rng.nextInt(12))) {
+            for (i in rng.shuffled(s.walls.indices.filter { s.walls[it] == '.' && now.marks[it] == '.' && s.solution[it] != '1' }).take(rng.nextInt(12))) {
                 now = now.withMark(i, LampsLogic.CROSS)
             }
             if (now.solved) continue
@@ -95,6 +95,28 @@ class LampsTeachingTest {
             assertFalse(step.isReached(bad))
             assertTrue(step.isReached(bad.withMark(at, LampsLogic.NONE)))
             assertEquals(LampsLogic.NONE, (step.apply(bad) as LampsState).marks[at])
+        }
+    }
+
+    @Test
+    fun `a cross on a lamp's square is a mistake, and the hints carry on once it is cleared`() {
+        for (d in Difficulty.entries) for (day in 0 until 60) {
+            val s = board(day, d)
+            val right = s.solution.indices.filter { s.solution[it] == '1' }
+            val at = right[day % right.size]
+            val bad = s.withMark(at, LampsLogic.CROSS)
+            val step = LampsTeacher.deduction(bad)!!
+            assertTrue("${d.name} day $day did not flag the cross on a lamp's square", step.mistake)
+            assertEquals(setOf(at), step.targets)
+            assertTrue(step.explanation.length <= LampsTeacher.MAX_EXPLANATION)
+            assertFalse(step.isReached(bad))
+            val cleared = step.apply(bad) as LampsState
+            assertEquals(LampsLogic.NONE, cleared.marks[at])
+            assertTrue(step.isReached(cleared))
+            // A wrong lamp still comes first.
+            val lamp = bad.withMark(s.walls.indices.first { s.walls[it] == '.' && s.solution[it] == '0' }, LampsLogic.LAMP_MARK)
+            assertNotEquals(setOf(at), LampsTeacher.deduction(lamp)!!.targets)
+            assertTrue(walk(cleared).solved)
         }
     }
 

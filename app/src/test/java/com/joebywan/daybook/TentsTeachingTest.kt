@@ -105,6 +105,27 @@ class TentsTeachingTest {
     }
 
     @Test
+    fun `the player's grass on a tent square is a mistake, and the hints carry on once it is cleared`() {
+        for (d in Difficulty.entries) for (day in 0 until 60) {
+            val s = board(day, d)
+            val at = s.solution.indices.filter { s.solution[it] }[day % s.solution.count { it }]
+            val bad = s.withMark(at, TentsLogic.GRASS)
+            val step = TentsTeacher.deduction(bad)!!
+            assertTrue("${d.name} day $day did not flag the grass on a tent's square", step.mistake)
+            assertEquals(setOf(at), step.targets)
+            assertTrue(step.explanation.length <= TentsTeacher.MAX_EXPLANATION)
+            assertFalse(step.isReached(bad))
+            val cleared = step.apply(bad) as TentsState
+            assertEquals(0, cleared.marks[at])
+            assertTrue(step.isReached(cleared))
+            // A wrong tent still comes first.
+            val tent = bad.withMark(s.trees.indices.first { !s.trees[it] && !s.solution[it] && it != at }, TentsLogic.TENT)
+            assertNotEquals(setOf(at), TentsTeacher.deduction(tent)!!.targets)
+            assertTrue(walk(cleared).solved)
+        }
+    }
+
+    @Test
     fun `every nudge and explanation fits the panel`() {
         var longest = 0
         for (d in Difficulty.entries) for (day in 0 until 365) {

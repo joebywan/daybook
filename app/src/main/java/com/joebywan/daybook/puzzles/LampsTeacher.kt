@@ -13,10 +13,10 @@ import com.joebywan.daybook.puzzles.LampsLogic.NO
  * board only when it finishes, so a step always exists on a board whose lamps are right.
  *
  * [deduce] is handed what the player can see (the walls, the numbers, their marks) and nothing else, so a step cannot
- * lean on the stored answer. The answer is read only in [teach]: to find a lamp no answer keeps (sound because a shipped
- * board has one answer) and for [FALLBACK], which says openly that it points at the answer.
+ * lean on the stored answer. The answer is read only in [teach]: to find a lamp no answer keeps, or a cross where the answer has a
+ * lamp (sound because a shipped board has one answer), and for [FALLBACK], which says openly that it points at the answer.
  *
- * Knowledge starts from the player's lamps (once none is a mistake); crosses are notes and are never read. A fact the
+ * Knowledge starts from the player's lamps (once none is a mistake); crosses are notes and are never read as knowledge. A fact the
  * board already shows (every square it rules out crossed) is skipped, so the hint is the first thing the player has not
  * yet put down. Every loop walks squares in index order, so a board gets the same hint on every platform.
  *
@@ -43,7 +43,7 @@ internal object LampsTeacher {
 
     class Step(
         override val technique: String,
-        /** What the targets become: [LAMP], [NO] (a cross), or 0 to take a lamp away (a mistake). */
+        /** What the targets become: [LAMP], [NO] (a cross), or 0 to take a wrong lamp or cross away (a mistake). */
         val value: Int,
         override val targets: Set<Int>,
         override val focus: Set<Int>,
@@ -86,7 +86,7 @@ internal object LampsTeacher {
                     when (step.value) {
                         LAMP -> t.marks[it] == LampsLogic.LAMP_MARK
                         NO -> t.marks[it] == LampsLogic.CROSS || (t.marks[it] == LampsLogic.NONE && lit[it])
-                        else -> t.marks[it] != LampsLogic.LAMP_MARK
+                        else -> t.marks[it] != LampsLogic.LAMP_MARK && !(t.marks[it] == LampsLogic.CROSS && t.solution[it] == '1')
                     }
                 }
             },
@@ -97,7 +97,11 @@ internal object LampsTeacher {
 
     private fun mistake(s: LampsState): Step? {
         val n = s.size
-        val wrong = s.marks.indices.firstOrNull { s.marks[it] == LampsLogic.LAMP_MARK && s.solution[it] != '1' } ?: return null
+        val wrong = s.marks.indices.firstOrNull { s.marks[it] == LampsLogic.LAMP_MARK && s.solution[it] != '1' }
+            // A cross where the one answer has a lamp (issue #610).
+            ?: return s.marks.indices.firstOrNull { s.marks[it] == LampsLogic.CROSS && s.solution[it] == '1' }?.let {
+                Step(MISTAKE, 0, setOf(it), setOf(it), emptySet(), "Check this cross.", "A lamp has to go on this square, so it can't be crossed out. Tap it to clear the cross.")
+            }
         fun step(why: String, cited: Set<Int>) =
             Step(MISTAKE, 0, setOf(wrong), setOf(wrong), cited, "Check this lamp.", "$why Tap it to take it away.")
         val sees = LampsLogic.sight(n, s.walls, wrong).filter { s.marks[it] == LampsLogic.LAMP_MARK }

@@ -1,14 +1,13 @@
 package com.joebywan.daybook.core
 
 import com.joebywan.daybook.puzzles.Tents
-import com.joebywan.daybook.puzzles.TentsLogic
 import com.joebywan.daybook.puzzles.TentsState
 import com.joebywan.daybook.puzzles.TentsTeacher
 
 /**
- * Tents' course: the player pitches the step's tents or lays its grass. A tent no answer keeps is the teacher's mistake.
- * The teacher reads grass as notes, so in a game wrong grass is never flagged; here grass on a square where the answer
- * has a tent is wrong (the board has one answer, so that is "no legal answer keeps this"). The game's hints are unchanged.
+ * Tents' course: the player pitches the step's tents or lays its grass. A tent no answer keeps is the teacher's mistake,
+ * and so is the player's grass on a square where the answer has a tent (the board has one answer, so that is "no legal
+ * answer keeps this").
  */
 val TentsTraining: Course = Course(
     puzzle = Tents,
@@ -37,7 +36,6 @@ val TentsTraining: Course = Course(
         every = { s, k ->
             (s as TentsState).let { t -> TentsTeacher.steps(t.size, t.trees, t.rowCounts, t.colCounts, t.seen, k).map(TentsTeacher::deduction) }
         },
-        wrong = { s -> (s as TentsState).marks.indices.any { s.marks[it] == TentsLogic.GRASS && s.solution[it] } },
     ),
     badge = "T",
     // The first practice seed whose Expert board's walk needs all six (5 of the first 60). Pinned by TentsTrainingTest.

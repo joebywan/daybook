@@ -103,10 +103,10 @@ class LampsTrainingTest {
                 val open = Rungs(b).open
                 // A lamp outside the answer is the teacher's mistake.
                 open.firstOrNull { b.solution[it] != '1' }?.let { assertEquals(false, LampsTraining.judge(p, b.withMark(it, LampsLogic.LAMP_MARK))) }
-                // A cross on the answer's lamp is wrong here, though the game's hints read crosses as notes.
+                // A cross on the answer's lamp is the teacher's mistake too (issue #610).
                 open.firstOrNull { b.solution[it] == '1' }?.let { lamp ->
                     val crossed = b.withMark(lamp, LampsLogic.CROSS)
-                    assertNull("the game's hint does not call it a mistake", Lamps.teach(crossed)?.takeIf { it.mistake })
+                    assertEquals(true, Lamps.teach(crossed)?.mistake)
                     assertEquals(false, LampsTraining.judge(p, crossed))
                 }
                 // One square of several is on the way: neither.
