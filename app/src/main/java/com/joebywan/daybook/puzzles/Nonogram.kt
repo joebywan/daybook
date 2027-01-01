@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,10 +86,13 @@ import com.joebywan.daybook.ui.rememberSettledFlags
 import com.joebywan.daybook.ui.HintGlow
 import com.joebywan.daybook.ui.LocalReducedMotion
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.TransformOrigin
@@ -150,7 +154,7 @@ object Nonogram : PuzzleType {
         "The numbers beside a row, or above a column, give the lengths of its runs of filled squares, in order.",
         "Two runs always have at least one empty square between them.",
         "Pick Fill or Cross under the board and tap squares; double-tap or long-press for the other. Drag along a row or column to sweep several at once.",
-        "On a big board, pinch to zoom in. Zoomed in, a drag moves around the board instead of sweeping, and the corner button shows the whole board again.",
+        "On a big board, pinch or tap the corner button to zoom in. Zoomed in, a drag moves around the board instead of sweeping, and the corner button shows the whole board again.",
         "A cross just means \"empty\": it is a note to yourself and never counts against you.",
         "Solved when every row and column shows its numbers. Every board can be worked out one line at a time, with no guessing.",
     )
@@ -598,6 +602,7 @@ object Nonogram : PuzzleType {
                 val zooms = interactive && s.width >= ZOOM_FROM_WIDTH
                 val view = remember(s.solution) { mutableStateOf(GridView()) }
                 val still = LocalReducedMotion.current
+                val scope = rememberCoroutineScope()
                 // A hint brings what it names into view; a solve shows the whole picture for its wave.
                 LaunchedEffect(highlight, g.u) {
                     val (xs, ys) = highlightSpans(highlight, s.width, s.height, g.u) ?: return@LaunchedEffect
@@ -634,14 +639,24 @@ object Nonogram : PuzzleType {
                         val finger = g.gridAt + view.value.offset + Offset((held.at % s.width + 0.5f) * cu, (held.at / s.width + 0.5f) * cu)
                         DragCount(sweptCells(held.start, held.at, s.width).size, finger, headingDown(held.start, held.at, s.width))
                     }
-                    if (view.value.zoomed) {
+                    // One button in the empty corner, in the same box either way: zoom in (pinching is easy to
+                    // miss, issue #612), or show the whole board again.
+                    if (zooms) {
+                        val zoomed = view.value.zoomed
+                        val icon = if (zoomed) Icons.Filled.ZoomOutMap else Icons.Filled.ZoomIn
+                        val says = if (zoomed) "Show the whole board" else "Zoom in"
                         Box(g.corner, contentAlignment = Alignment.Center) {
-                            IconButton(onClick = { view.value = GridView() }) {
+                            IconButton(onClick = {
+                                // A tap while it is still gliding in turns it back: the glide must not finish over it.
+                                scope.coroutineContext.cancelChildren()
+                                if (view.value.zoomed) view.value = GridView()
+                                else scope.launch { view.glideTo(view.value.zoomedBy(BUTTON_ZOOM, squareCentre(cursor.value, s.width, s.height, g.u), g.gridSize), still) }
+                            }) {
                                 // Inside the button's own box, so it keeps its size and only its face changes.
-                                if (classic) Icon(Icons.Filled.ZoomOutMap, contentDescription = "Show the whole board", tint = scheme.onSurfaceVariant)
+                                if (classic) Icon(icon, contentDescription = says, tint = scheme.onSurfaceVariant)
                                 else Icon(
-                                    Icons.Filled.ZoomOutMap,
-                                    contentDescription = "Show the whole board",
+                                    icon,
+                                    contentDescription = says,
                                     tint = arcade.control.ink,
                                     modifier = Modifier.size(30.dp).arcadeLift(arcade.control, 15.dp).background(arcade.control.brush, CircleShape).padding(5.dp),
                                 )
