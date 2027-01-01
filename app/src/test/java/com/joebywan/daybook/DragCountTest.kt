@@ -24,7 +24,8 @@ class DragCountTest {
             val box = Size(200f + random.nextFloat() * 800f, 200f + random.nextFloat() * 800f)
             val finger = Offset(random.nextFloat() * box.width, random.nextFloat() * box.height)
             val down = random.nextBoolean()
-            val rect = Rect(dragCountAt(finger, pill, box, clear, down), pill)
+            val leftHand = random.nextBoolean()
+            val rect = Rect(dragCountAt(finger, pill, box, clear, down, leftHand), pill)
             val dx = maxOf(rect.left - finger.x, 0f, finger.x - rect.right)
             val dy = maxOf(rect.top - finger.y, 0f, finger.y - rect.bottom)
             assertTrue("$finger in $box: $rect", dx * dx + dy * dy >= clear * clear * 0.99f)
@@ -33,7 +34,28 @@ class DragCountTest {
             assertTrue("$finger in $box: $rect off the top", rect.top >= 0f)
             // A drag heading down or up's pill keeps off the column, so it never hides the squares ahead.
             if (down) assertTrue("$finger in $box: $rect over the column", dx >= clear * 0.99f)
+            assertTrue("$finger in $box: $rect off the side", rect.left >= 0f && rect.right <= box.width)
+            // Beside the finger, it is on the side away from the hand (issue #611) wherever the pill fits there.
+            if (rect.bottom > finger.y - clear) {
+                val away = if (leftHand) finger.x + clear + pill.width <= box.width else finger.x - clear - pill.width >= 0f
+                assertTrue("$finger in $box: $rect on the hand's side", (rect.left > finger.x) == (leftHand == away))
+            }
         }
+    }
+
+    @Test
+    fun `beside the finger the count keeps away from the hand, unless it has no room there`() {
+        val pill = Size(44f, 30f)
+        val box = Size(400f, 400f)
+        fun x(fingerX: Float, leftHand: Boolean) = dragCountAt(Offset(fingerX, 200f), pill, box, 40f, down = true, leftHand = leftHand).x
+        // On the left half of the board a right hand's pill still goes left (it went right, under the hand).
+        assertTrue(x(120f, leftHand = false) + pill.width <= 120f - 40f)
+        assertTrue(x(300f, leftHand = false) + pill.width <= 300f - 40f)
+        assertTrue(x(120f, leftHand = true) >= 120f + 40f)
+        assertTrue(x(300f, leftHand = true) >= 300f + 40f)
+        // No room on that side: the other.
+        assertTrue(x(50f, leftHand = false) >= 50f + 40f)
+        assertTrue(x(350f, leftHand = true) + pill.width <= 350f - 40f)
     }
 
     @Test
