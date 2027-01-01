@@ -4,6 +4,9 @@ import com.joebywan.daybook.core.Difficulty
 import com.joebywan.daybook.core.LevelBoard
 import com.joebywan.daybook.core.LevelSpread
 import com.joebywan.daybook.core.Levels
+import org.junit.Assert.assertFalse
+import com.joebywan.daybook.core.SeedHash
+import com.joebywan.daybook.core.LevelSwap
 import com.joebywan.daybook.core.PuzzleRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -389,6 +392,98 @@ class LevelsTest {
             "tally/E dominoes/S words/H mambo/S lits/H",
             "tower/S pipes/H atoms/E tents/S wordwheel/H",
             "regions/H shikaku/S sets/E sudoku/S pointers/H",
+        )
+    }
+
+    // Leaving puzzles out (issue #613): a swap laid over a plan, never part of it.
+
+    private fun board(id: String, tier: Difficulty, level: Int = 7) = LevelBoard(id, tier, SeedHash.level(level, id, tier))
+
+    private fun swappedIds(boards: List<LevelBoard>, leftOut: Set<String>, pool: List<String> = Levels.POOL) =
+        Levels.swapped(7, boards, Levels.swapsFor(boards, leftOut, pool)).map { it.puzzleId to it.difficulty }
+
+    /** Scores copied by hand from `LevelSpread` for the boards these examples turn on; a regenerated table must fail here, not pass quietly. */
+    @Test
+    fun `a left-out board gives way to the nearest score, worked by hand`() {
+        val level = listOf(board("target", Difficulty.STANDARD), board("kings", Difficulty.HARD), board("mambo", Difficulty.EXPERT), board("atoms", Difficulty.STANDARD), board("lits", Difficulty.HARD))
+        // Target Standard is 221. Nearest: sets Standard 215 (6 away), then pipes Standard 228 (7).
+        assertEquals("sets" to Difficulty.STANDARD, swappedIds(level, setOf("target"))[0])
+        assertEquals("pipes" to Difficulty.STANDARD, swappedIds(level, setOf("target", "sets"))[0])
+        // The rest of the level is untouched, in place.
+        assertEquals(level.drop(1).map { it.puzzleId to it.difficulty }, swappedIds(level, setOf("target")).drop(1))
+        // Shikaku Standard is 136: pointers Standard 138 (2). Without pointers, tents and Who's Who Standard are both
+        // 132 (4): the earlier in the pool, tents.
+        val shikaku = listOf(board("shikaku", Difficulty.STANDARD)) + level.drop(1)
+        assertEquals("pointers" to Difficulty.STANDARD, swappedIds(shikaku, setOf("shikaku"))[0])
+        assertEquals("tents" to Difficulty.STANDARD, swappedIds(shikaku, setOf("shikaku", "pointers"))[0])
+        // The tier moves when another puzzle's other tier is nearer: mini Standard is 364, chess Hard 350 (14), tower Standard 333 (31).
+        val mini = listOf(board("mini", Difficulty.STANDARD)) + level.drop(1)
+        assertEquals("chess" to Difficulty.HARD, swappedIds(mini, setOf("mini"))[0])
+        // A replacement already in the level is never taken: with sets in the level, target goes to pipes.
+        val withSets = listOf(level[0], board("sets", Difficulty.HARD)) + level.drop(2)
+        assertEquals("pipes" to Difficulty.STANDARD, swappedIds(withSets, setOf("target"))[0])
+        // Two left out in one level get two different replacements.
+        val two = swappedIds(listOf(board("target", Difficulty.STANDARD), board("sets", Difficulty.STANDARD)) + level.drop(2), setOf("target", "sets"))
+        // Target takes pipes (228, 7 away), so sets (215) takes the next nearest to itself: snap 209 (6), ahead of sand 206 (9).
+        assertEquals(listOf("pipes", "snap"), two.take(2).map { it.first })
+    }
+
+    @Test
+    fun `a puzzle with no score keeps its tier and takes the first unscored puzzle, else the first of the pool`() {
+        val level = listOf(board("loop", Difficulty.HARD), board("sudoku", Difficulty.STANDARD), board("kings", Difficulty.HARD), board("mambo", Difficulty.EXPERT), board("atoms", Difficulty.STANDARD))
+        assertEquals("hexwords" to Difficulty.HARD, swappedIds(level, setOf("loop"))[0])
+        assertEquals("dwindle" to Difficulty.HARD, swappedIds(level, setOf("loop", "hexwords"))[0])
+        // No unscored puzzle left: the first of the pool not in the level.
+        val unscored = Levels.POOL.drop(ranked.size).toSet()
+        assertEquals("pipes" to Difficulty.HARD, swappedIds(level, unscored)[0])
+        // A scored board with only unscored candidates keeps its tier too.
+        assertEquals("hexwords" to Difficulty.STANDARD, swappedIds(level, ranked.toSet() - setOf("kings", "mambo", "atoms"))[1])
+        // Nothing to take its place: the board stays.
+        assertEquals(level.map { it.puzzleId }, swappedIds(level, Levels.POOL.toSet()).map { it.first })
+    }
+
+    @Test
+    fun `a swapped level never holds a left-out puzzle or the same puzzle twice, and is the same every time`() {
+        val lists = listOf(
+            setOf("target"), setOf("target", "sudoku"), Levels.POOL.filterIndexed { i, _ -> i % 3 == 0 }.toSet(),
+            Levels.POOL.drop(5).take(Levels.POOL.size - Levels.MIN_IN).toSet(), Levels.POOL.takeLast(Levels.POOL.size - Levels.MIN_IN).toSet(),
+        )
+        for (deal in 1..Levels.LATEST) for (level in (1..130) + listOf(500, 9_999)) {
+            val plan = Levels.plan(level, Levels.POOL.size, deal)
+            assertTrue("nothing left out, nothing swapped", Levels.swapsFor(plan, emptySet(), Levels.POOL).isEmpty())
+            assertEquals(plan, Levels.swapped(level, plan, emptyList()))
+            for (out in lists) {
+                val swaps = Levels.swapsFor(plan, out, Levels.POOL)
+                val got = Levels.swapped(level, plan, swaps)
+                assertTrue("deal $deal level $level: ${ids(got)}", ids(got).none { it in out })
+                assertEquals("deal $deal level $level: ${ids(got)}", Levels.SIZE, ids(got).toSet().size)
+                assertTrue(ids(got).all { it in Levels.POOL })
+                for (b in got) assertEquals(SeedHash.level(level, b.puzzleId, b.difficulty), b.seed)
+                assertEquals("boards not left out stay where they were", plan.filter { it.puzzleId !in out }, got.filter { it in plan })
+                // The same from a set built in another order, and through the stored text.
+                assertEquals(swaps, Levels.swapsFor(plan, out.toList().reversed().toSet(), Levels.POOL))
+                assertEquals(swaps, LevelSwap.decodeAll(swaps.joinToString(",") { it.encode() }))
+                // A board solved already is kept, whatever the list says.
+                val kept = plan.first().puzzleId
+                assertEquals(kept, Levels.swapped(level, plan, Levels.swapsFor(plan, out, Levels.POOL, setOf(kept))).first().puzzleId)
+            }
+        }
+    }
+
+    @Test
+    fun `the floor keeps ten puzzles in`() {
+        assertTrue(Levels.canLeaveOut(emptySet()))
+        assertTrue(Levels.canLeaveOut(Levels.POOL.take(Levels.POOL.size - Levels.MIN_IN - 1).toSet()))
+        assertFalse(Levels.canLeaveOut(Levels.POOL.take(Levels.POOL.size - Levels.MIN_IN).toSet()))
+        assertTrue("an id the pool never held counts for nothing", Levels.canLeaveOut(setOf("gone", "also-gone")))
+    }
+
+    @Test
+    fun `a swap round-trips its text and a bad one is dropped`() {
+        assertEquals("cages>pipes:S", LevelSwap("cages", "pipes", Difficulty.STANDARD).encode())
+        assertEquals(
+            listOf(LevelSwap("cages", "pipes", Difficulty.STANDARD), LevelSwap("target", "snap", Difficulty.HARD), LevelSwap("mini", "chess", Difficulty.EXPERT)),
+            LevelSwap.decodeAll("cages>pipes:S,target>snap:H,junk,mini>chess:E,cages>nowhere:S,cages>cages:S,kings>pipes:X,kings>pipes,>pipes:S,"),
         )
     }
 }

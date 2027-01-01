@@ -9,20 +9,23 @@ package com.joebywan.daybook.core
 object Notice {
 
     /**
-     * The break reminder (`ui/play/RestPrompt.kt`, 1.55): what it does and where to turn it off. An announcement, not a
-     * request for thoughts, so it has no feedback button or address ([Message.feedback]). It replaced "About stats".
+     * Leaving a puzzle out of Levels (issue #613, 1.56): where to do it, that another puzzle takes its place and that
+     * Settings brings it back, with a line each for the Nonogram zoom button and the Drag hand setting in the same
+     * release. It asks whether leaving out helps, so it keeps the feedback button. It replaced the break reminder's.
      */
     val current: Message? = Message(
-        id = "2026-12-break-reminder",
-        title = "A nudge to take a break",
+        id = "2027-01-levels-leave-out",
+        title = "Leave a puzzle out of Levels",
         body = """
-            After about half an hour of puzzles, Daybook will now suggest a short break when you finish one: look up, stretch, and have a drink of water.
+            Is there a puzzle you don't enjoy that keeps turning up in Levels? You can now leave it out. In Levels, tap the small circle in the corner of a puzzle you haven't solved yet, and another puzzle takes its place.
 
-            If you'd like, it can walk you through a two-minute screen break: look far away, a few slow blinks, shoulder rolls, a stretch. Or tap Not now and carry on. It asks at most once every half hour, and a few minutes away from the app starts the count again.
+            Changed your mind? Settings has Puzzles in Levels, where you can bring it back or leave out others.
 
-            Don't want it? Tap Don't ask again, or turn off Break reminder in Settings. You can also take a screen break from Settings any time.
+            Also new: big Nonogram boards have a zoom button in the corner, and Settings has a Drag hand choice, so the count shown while you drag stays clear of your hand.
+
+            I'd like to hear whether leaving puzzles out makes Levels better for you.
         """.trimIndent(),
-        feedback = false,
+        feedback = true,
     )
 
     const val FEEDBACK_EMAIL = "daybookfeedback@knowhowit.com.au"
