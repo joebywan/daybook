@@ -5,6 +5,7 @@ import com.joebywan.daybook.core.Difficulty
 import com.joebywan.daybook.core.LevelBoard
 import com.joebywan.daybook.core.PuzzleType
 import com.joebywan.daybook.core.Levels
+import com.joebywan.daybook.core.LevelSwap
 import com.joebywan.daybook.core.PuzzleRegistry
 import com.joebywan.daybook.core.Streak
 import com.joebywan.daybook.core.praisedTechniquesOf
@@ -115,11 +116,25 @@ data class LevelProgress(
      * repeat some puzzles in levels 1-5 and skip others, so a player who opened a level before deal 2 keeps deal 1.
      */
     val deal: Int = Levels.LATEST,
+    /** The swaps stored with each opened level (its fourth field): the puzzles left out when it was dealt or since. */
+    val swaps: Map<Int, List<LevelSwap>> = emptyMap(),
+    /** The puzzles the player has left out of Levels (`levels_left_out`). */
+    val leftOut: Set<String> = emptySet(),
 ) {
     /** The pool size [level] plans with: the stored one once opened, the whole pool before. */
     fun poolSize(level: Int): Int = opened[level] ?: Levels.POOL.size
 
-    fun plan(level: Int): List<LevelBoard> = Levels.plan(level, poolSize(level), deal)
+    /**
+     * The swaps [level] plays with. Opened: the stored ones, whatever the list says now, so a level never changes
+     * behind the player. Not yet opened: what [leftOut] asks for today, which is what `openLevel` will store.
+     */
+    fun swapsOf(level: Int): List<LevelSwap> =
+        if (level in opened) swaps[level].orEmpty()
+        else Levels.swapsFor(basePlan(level), leftOut, Levels.POOL.take(poolSize(level)), solved(level))
+
+    private fun basePlan(level: Int): List<LevelBoard> = Levels.plan(level, poolSize(level), deal)
+
+    fun plan(level: Int): List<LevelBoard> = Levels.swapped(level, basePlan(level), swapsOf(level))
 
     fun solved(level: Int): Set<String> = solves[level].orEmpty().map { it.puzzleId }.toSet()
 
@@ -134,30 +149,38 @@ data class LevelProgress(
         val FRESH = of(emptySet(), emptySet())
 
         /**
-         * From the raw `levels` (`"n|poolSize"`, or `"n|poolSize|deal"` since deal 2) and `level_solves` sets;
-         * malformed entries are skipped. The deal is the lowest stored, so any entry from before deal 2 means deal 1.
+         * From the raw `levels` (`"n|poolSize"`, `"n|poolSize|deal"` since deal 2, `"n|poolSize|deal|swaps"` once a
+         * puzzle was left out of it), `level_solves` and `levels_left_out` sets; malformed entries are skipped, and a
+         * swap that does not read is dropped without losing its level. The deal is the lowest stored, so any entry
+         * from before deal 2 means deal 1. Nothing here depends on the order the sets are walked in.
          */
-        fun of(levels: Set<String>, levelSolves: Set<String>): LevelProgress {
+        fun of(levels: Set<String>, levelSolves: Set<String>, leftOut: Set<String> = emptySet()): LevelProgress {
             val opened = HashMap<Int, Int>()
+            val swapText = HashMap<Int, String>()
             var deal: Int? = null
             for (raw in levels) {
                 val parts = raw.split("|")
-                if (parts.size !in 2..3) continue
+                if (parts.size !in 2..4) continue
                 val n = parts[0].toIntOrNull()?.takeIf { it in Levels.LEVELS } ?: continue
                 val size = parts[1].toIntOrNull()?.takeIf { it in Levels.STARTER..Levels.POOL.size } ?: continue
                 val d = (if (parts.size == 2) 1 else parts[2].toIntOrNull())?.takeIf { it in 1..Levels.LATEST } ?: continue
                 opened[n] = minOf(size, opened[n] ?: size)
                 deal = minOf(d, deal ?: d)
+                // Only ever one entry a level with swaps (leaveOut rewrites it); of two, the greater text, whichever is read first.
+                if (parts.size == 4) swapText[n] = maxOf(parts[3], swapText[n] ?: parts[3])
             }
-            val playerDeal = deal ?: Levels.LATEST
             val solves = levelSolves.mapNotNull(LevelSolve::decode).groupBy { it.level }
-            fun isDone(n: Int): Boolean {
-                val solved = solves[n].orEmpty().map { it.puzzleId }.toSet()
-                return Levels.plan(n, opened[n] ?: Levels.POOL.size, playerDeal).all { levelBoardDone(it.puzzleId, solved) }
-            }
-            val done = (opened.keys + solves.keys).filter(::isDone).toSet()
+            val p = LevelProgress(1, opened, solves, emptySet(), deal ?: Levels.LATEST, swapText.mapValues { LevelSwap.decodeAll(it.value) }, leftOut)
+            val done = (opened.keys + solves.keys).filter { n -> p.solved(n).let { solved -> p.plan(n).all { levelBoardDone(it.puzzleId, solved) } } }.toSet()
             val current = opened.keys.filter { it !in done }.minOrNull() ?: ((done.maxOrNull() ?: 0) + 1).coerceAtMost(Levels.LEVELS.last)
-            return LevelProgress(current, opened, solves, done, playerDeal)
+            return p.copy(current = current, done = done)
+        }
+
+        /** A level as `levels` holds it; the deal is written out whenever swaps follow it, so the fourth field is always the swaps. */
+        fun entry(level: Int, poolSize: Int, deal: Int, swaps: List<LevelSwap> = emptyList()): String = when {
+            swaps.isNotEmpty() -> "$level|$poolSize|$deal|${swaps.joinToString(",") { it.encode() }}"
+            deal == 1 -> "$level|$poolSize"
+            else -> "$level|$poolSize|$deal"
         }
     }
 }
@@ -365,26 +388,63 @@ class ProgressStore(private val store: KeyValueStore) {
 
     /** Where the player stands in the levels; see [LevelProgress]. */
     val levelProgress: Flow<LevelProgress> =
-        combine(store.stringSet(KEY_LEVELS), store.stringSet(KEY_LEVEL_SOLVES), LevelProgress::of)
+        combine(store.stringSet(KEY_LEVELS), store.stringSet(KEY_LEVEL_SOLVES), store.stringSet(KEY_LEFT_OUT), LevelProgress::of)
 
     /**
-     * Records that [level] was opened, with today's pool size and the player's deal unless it was opened before,
-     * and returns the plan it must use from now on, so adding a puzzle or a deal never changes a level already
-     * started. A first level opened gets `Levels.LATEST`; every later one the deal already stored.
+     * Records that [level] was opened, with today's pool size, the player's deal and a swap for every puzzle left
+     * out of Levels, unless it was opened before, and returns the plan it must use from now on, so adding a puzzle
+     * or a deal, or a change to the left-out list, never changes a level already started. A first level opened gets
+     * `Levels.LATEST`; every later one the deal already stored.
      */
     suspend fun openLevel(level: Int): List<LevelBoard> {
+        val solves = store.stringSet(KEY_LEVEL_SOLVES).first()
+        val leftOut = store.stringSet(KEY_LEFT_OUT).first()
         var plan = emptyList<LevelBoard>()
         store.updateStringSet(KEY_LEVELS) { existing ->
-            val p = LevelProgress.of(existing, emptySet())
-            val known = level in p.opened
+            val p = LevelProgress.of(existing, solves, leftOut)
             plan = p.plan(level)
-            when {
-                known -> existing
-                p.deal == 1 -> existing + "$level|${Levels.POOL.size}"
-                else -> existing + "$level|${Levels.POOL.size}|${p.deal}"
-            }
+            if (level in p.opened) existing else existing + LevelProgress.entry(level, Levels.POOL.size, p.deal, p.swapsOf(level))
         }
         return plan
+    }
+
+    /**
+     * Leaves [puzzleId] out of Levels: on the list, and swapped out of the current level at once when that level is
+     * opened, not done, and its board of the puzzle not solved (an unopened level shows the swap from the list alone,
+     * [LevelProgress.swapsOf]). False, and nothing written, when it would leave fewer than `Levels.MIN_IN` in.
+     *
+     * Two keys, so two writes, the list first: stopped between them, the puzzle is on the list and still in the
+     * level, which loses nothing and is mended by asking again. Every other left-out board still unsolved in the
+     * level is swapped in the same write for that reason. The game left on a swapped board is cleared.
+     */
+    suspend fun leaveOut(puzzleId: String): Boolean {
+        if (puzzleId !in Levels.POOL) return false
+        var allowed = false
+        store.updateStringSet(KEY_LEFT_OUT) { existing ->
+            allowed = puzzleId in existing || Levels.canLeaveOut(existing)
+            if (allowed) existing + puzzleId else existing
+        }
+        if (!allowed) return false
+        val solves = store.stringSet(KEY_LEVEL_SOLVES).first()
+        val leftOut = store.stringSet(KEY_LEFT_OUT).first()
+        var gone = emptyList<LevelBoard>()
+        store.updateStringSet(KEY_LEVELS) { existing ->
+            val p = LevelProgress.of(existing, solves, leftOut)
+            val n = p.current
+            val size = p.opened[n]
+            val plan = p.plan(n)
+            val more = if (size == null || n in p.done) emptyList() else Levels.swapsFor(plan, leftOut, Levels.POOL.take(size), p.solved(n))
+            gone = plan.filter { b -> more.any { it.out == b.puzzleId } }
+            if (more.isEmpty()) existing
+            else existing.filterNot { it.substringBefore('|').toIntOrNull() == n }.toSet() + LevelProgress.entry(n, size!!, p.deal, p.swaps[n].orEmpty() + more)
+        }
+        gone.forEach { clearSavedGame(savedGameKey(it.puzzleId, it.difficulty, it.seed)) }
+        return true
+    }
+
+    /** Takes [puzzleId] off the left-out list, and nothing else: stored swaps stay, and it is dealt again from the next level opened. */
+    suspend fun bringBack(puzzleId: String) {
+        store.updateStringSet(KEY_LEFT_OUT) { it - puzzleId }
     }
 
     /**
@@ -494,6 +554,7 @@ class ProgressStore(private val store: KeyValueStore) {
         const val KEY_TUTORIALS_OFFERED = "tutorials_offered"
         const val KEY_LEVELS = "levels"
         const val KEY_LEVEL_SOLVES = "level_solves"
+        const val KEY_LEFT_OUT = "levels_left_out"
         const val KEY_CARDS = "share_cards"
         const val KEY_TECHNIQUES_MET = "techniques_met"
     }

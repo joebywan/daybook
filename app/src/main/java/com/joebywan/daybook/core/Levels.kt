@@ -4,6 +4,26 @@ package com.joebywan.daybook.core
 data class LevelBoard(val puzzleId: String, val difficulty: Difficulty, val seed: Long)
 
 /**
+ * One board of a level swapped for another because the player left its puzzle out of Levels: [out]'s board gives way
+ * to [id] on [tier]. Stored with the level (`"cages>pipes:S"`, the tier by its first letter), never planned.
+ */
+data class LevelSwap(val out: String, val id: String, val tier: Difficulty) {
+    fun encode(): String = "$out>$id:${tier.name.first()}"
+
+    companion object {
+        fun decode(raw: String): LevelSwap? {
+            val out = raw.substringBefore('>')
+            val id = raw.substringAfter('>', "").substringBefore(':')
+            val tier = Difficulty.entries.firstOrNull { it.name.take(1) == raw.substringAfter(':', "") } ?: return null
+            return LevelSwap(out, id, tier).takeIf { out in Levels.POOL && id in Levels.POOL && out != id }
+        }
+
+        /** The fourth field of a stored level; a swap that does not read is dropped, the rest kept. */
+        fun decodeAll(raw: String): List<LevelSwap> = raw.split(",").mapNotNull(::decode)
+    }
+}
+
+/**
  * Numbered levels of five boards from five different puzzles (`docs/LEVELS_SPEC.md`). A plan is a pure
  * function of the level number and the pool size it was opened with, so level 12 is the same five boards
  * on every phone and in the browser, and nothing is shipped or stored but the pool size.
@@ -42,6 +62,10 @@ data class LevelBoard(val puzzleId: String, val difficulty: Difficulty, val seed
  * across puzzles (one puzzle's Expert beside another's Standard) and the curve above does not apply. Puzzles are met on
  * Standard in [LEARN] order, quickest to learn first, all by level 15. Levels after that
  * are dealt from decks 1, 2, ... as before, on the curve, deck 1 repaired against the spread's last two levels.
+ *
+ * **Leaving a puzzle out** (issue #613) never reaches [plan]: the player's list is turned into [LevelSwap]s by
+ * [swapsFor], stored with the level they were made for, and laid over its plan by [swapped]. With no swaps a level
+ * is its plan, to the byte.
  */
 object Levels {
 
@@ -144,6 +168,48 @@ object Levels {
             List(s.standard) { Difficulty.STANDARD } + List(s.hard) { Difficulty.HARD } + List(s.expert) { Difficulty.EXPERT },
         )
         return ids.mapIndexed { i, id -> LevelBoard(id, tiers[i], SeedHash.level(level, id, tiers[i])) }
+    }
+
+    /** The fewest pool puzzles that must stay in Levels, however many the player leaves out. */
+    const val MIN_IN = 10
+
+    /** Whether one more puzzle may be left out when [leftOut] already are. */
+    fun canLeaveOut(leftOut: Set<String>): Boolean = POOL.count { it !in leftOut } > MIN_IN
+
+    /** [boards] (level [level]'s plan) with [swaps] laid over it, in order. A swap whose board is gone, or whose puzzle is already in the level, does nothing. */
+    fun swapped(level: Int, boards: List<LevelBoard>, swaps: List<LevelSwap>): List<LevelBoard> =
+        swaps.fold(boards) { now, s ->
+            if (now.any { it.puzzleId == s.id }) now
+            else now.map { if (it.puzzleId == s.out) LevelBoard(s.id, s.tier, SeedHash.level(level, s.id, s.tier)) else it }
+        }
+
+    /**
+     * The swaps that take every [leftOut] puzzle out of [boards], except those in [keep] (solved in the level already).
+     * A replacement comes from [pool] (the level's own, in [POOL] order), is not left out and not in the level. Where
+     * the board and a candidate both have a measured score ([LevelSpread]), it is the candidate and tier scoring nearest
+     * the board, so the level stays about as hard; ties go to the earlier in [pool], then the lower tier. A board with
+     * no score keeps its tier and takes the first candidate, one without a score if there is one; so does a scored board
+     * when no candidate has a score. With no candidate at all the board stays. No `Rng`, and [leftOut] and [keep] are
+     * only ever asked `in`, so their order cannot matter.
+     */
+    fun swapsFor(boards: List<LevelBoard>, leftOut: Set<String>, pool: List<String>, keep: Set<String> = emptySet()): List<LevelSwap> {
+        val score = LevelSpread.SCORE
+        val inLevel = boards.map { it.puzzleId }.toMutableList()
+        return boards.filter { it.puzzleId in leftOut && it.puzzleId !in keep }.mapNotNull { b ->
+            val candidates = pool.filter { it !in leftOut && it !in inLevel }
+            val scored = candidates.filter { it in score }
+            val s = score[b.puzzleId]?.get(b.difficulty.ordinal)
+            val pick = if (s != null && scored.isNotEmpty()) {
+                scored.flatMap { c -> Difficulty.entries.map { c to it } }
+                    .minByOrNull { (c, t) -> kotlin.math.abs(score.getValue(c)[t.ordinal] - s) } // the first of equals: pool order, then tier
+            } else {
+                ((if (s == null) candidates.firstOrNull { it !in score } else null) ?: candidates.firstOrNull())?.let { it to b.difficulty }
+            }
+            pick?.let { (id, tier) ->
+                inLevel[inLevel.indexOf(b.puzzleId)] = id
+                LevelSwap(b.puzzleId, id, tier)
+            }
+        }
     }
 
     /** One line for the level card: "All Standard", "Mostly Hard, one Expert", "Two Standard, two Hard, one Expert". */

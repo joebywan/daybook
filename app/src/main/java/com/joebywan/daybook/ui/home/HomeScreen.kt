@@ -200,6 +200,7 @@ fun HomeScreen(
     trained: Set<String>,
     levels: LevelProgress,
     onLevels: () -> Unit,
+    onLeaveOut: (puzzleId: String) -> Unit = {},
     onArchive: () -> Unit,
     onStats: () -> Unit,
     onAchievements: () -> Unit,
@@ -331,7 +332,7 @@ fun HomeScreen(
             if (mode != LaunchMode.TRAINING) resumeShown?.let { (puzzle, tier) -> item { ContinueRow(puzzle, tier, Modifier) { onContinue(puzzle.id) } } }
             if (mode == LaunchMode.LEVELS) item {
                 // The level's draw order, not the arranged one: a level is a set the player is given, in the order dealt.
-                LevelGrid(levels, levels.current, onPlay = onLaunch, onAllLevels = onLevels, height = gridHeight, inProgress = inProgress)
+                LevelGrid(levels, levels.current, onPlay = onLaunch, onAllLevels = onLevels, height = gridHeight, inProgress = inProgress, onLeaveOut = onLeaveOut)
             } else if (mode == LaunchMode.TRAINING) item {
                 TrainingGrid(puzzles, trained, gridHeight + with(density) { threeHeight.toDp() }, onLaunch)
             } else item {

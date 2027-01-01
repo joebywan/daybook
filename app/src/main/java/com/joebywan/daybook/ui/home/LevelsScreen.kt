@@ -32,6 +32,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.joebywan.daybook.core.PuzzleType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -109,9 +117,17 @@ internal fun LevelGrid(
     height: Dp = Dp.Infinity,
     /** The puzzles whose level board has a saved game in progress ("In progress" on the tile, as home's other modes). */
     inProgress: () -> Set<String> = { emptySet() },
+    /**
+     * Leaves a puzzle out of Levels (issue #613). When given, every unsolved board of the current level carries a
+     * small mark in its corner that asks first; it is drawn over the tile, so nothing moves for it.
+     */
+    onLeaveOut: ((puzzleId: String) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val solved = progress.solved(level)
+    val offer = onLeaveOut != null && level == progress.current && level !in progress.done
+    var asking by remember { mutableStateOf<PuzzleType?>(null) }
+    asking?.let { puzzle -> LeaveOutDialog(puzzle, Levels.canLeaveOut(progress.leftOut), { asking = null }) { asking = null; onLeaveOut?.invoke(puzzle.id) } }
     // A puzzle gone from the registry has nothing to draw; it counts as finished (solvedCount) and is left out.
     val boards = progress.plan(level).mapNotNull { b -> PuzzleRegistry.byId(b.puzzleId)?.let { it to b.difficulty } }
     Column {
@@ -144,12 +160,44 @@ internal fun LevelGrid(
                 )
             } else {
                 val (puzzle, tier) = board
-                PuzzleTile(puzzle, puzzle.id in solved, inProgress, previewSize, { onPlay(puzzle.id) }, modifier) { accent ->
-                    TileFooter(if (tier == Difficulty.STANDARD) "" else tier.label, accent)
+                Box(modifier) {
+                    PuzzleTile(puzzle, puzzle.id in solved, inProgress, previewSize, { onPlay(puzzle.id) }, Modifier.fillMaxSize()) { accent ->
+                        TileFooter(if (tier == Difficulty.STANDARD) "" else tier.label, accent)
+                    }
+                    if (offer && puzzle.id !in solved) {
+                        Box(
+                            Modifier.align(Alignment.TopEnd).size(LEAVE_OUT_TARGET).clip(CircleShape).clickable { asking = puzzle },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            // Classic's tile is the surface; Arcade's carries its own ink.
+                            val ink = if (classicLook()) scheme.onSurfaceVariant else ArcadeBoard.tile(Color(puzzle.accent), BoardHues.isDark(scheme)).ink
+                            Icon(Icons.Default.RemoveCircleOutline, "Leave ${puzzle.displayName} out of Levels", tint = ink.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** The leave-out mark's tap target, in a level tile's top corner. */
+private val LEAVE_OUT_TARGET = 40.dp
+
+/** Asks before a puzzle leaves Levels; at the floor ([allowed] false) it says why it cannot. */
+@Composable
+private fun LeaveOutDialog(puzzle: PuzzleType, allowed: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (allowed) "Leave ${puzzle.displayName} out of Levels?" else "Levels needs ${Levels.MIN_IN} puzzles") },
+        text = {
+            Text(
+                if (allowed) "Another puzzle takes its place. You can bring it back in Settings."
+                else "You have left out as many as Levels can spare. Bring one back in Settings, under Puzzles in Levels, then leave this one out.",
+            )
+        },
+        confirmButton = { if (allowed) TextButton(onClick = onConfirm) { Text("Leave out") } else TextButton(onClick = onDismiss) { Text("OK") } },
+        dismissButton = { if (allowed) TextButton(onClick = onDismiss) { Text("Keep it") } },
+    )
 }
 
 /** One line under a tile's name, always laid out (an empty one keeps the tiles of a row level). */
@@ -170,6 +218,7 @@ fun LevelsScreen(
     onSelect: (Int) -> Unit,
     onPlay: (level: Int, puzzleId: String?) -> Unit,
     onBack: () -> Unit,
+    onLeaveOut: ((puzzleId: String) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val current = progress.current
@@ -181,7 +230,7 @@ fun LevelsScreen(
     ) {
         if (level != null) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
-                LevelGrid(progress, level, onPlay = { onPlay(level, it) }, onAllLevels = null, note = Levels.summary(progress.plan(level)))
+                LevelGrid(progress, level, onPlay = { onPlay(level, it) }, onAllLevels = null, note = Levels.summary(progress.plan(level)), onLeaveOut = onLeaveOut)
             }
             return@TitledScreen
         }

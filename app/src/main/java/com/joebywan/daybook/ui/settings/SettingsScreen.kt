@@ -1,6 +1,7 @@
 package com.joebywan.daybook.ui.settings
 
 import com.joebywan.daybook.core.Notice
+import com.joebywan.daybook.core.PuzzleType
 import com.joebywan.daybook.core.PuzzleRegistry
 
 import androidx.compose.foundation.layout.height
@@ -98,6 +99,10 @@ fun SettingsScreen(
     onRestPrompt: (Boolean) -> Unit = {},
     /** Opens the screen break (`ui/play/ScreenBreakScreen.kt`) over Settings. */
     onScreenBreak: () -> Unit = {},
+    /** Puzzles in Levels (`LevelsPuzzles.kt`): the pool's puzzles in the home grid's order, the ids left out, and a switch thrown. */
+    levelsPuzzles: List<PuzzleType> = emptyList(),
+    leftOut: Set<String> = emptySet(),
+    onLevelsPuzzle: (puzzleId: String, stays: Boolean) -> Unit = { _, _ -> },
 ) {
     val rateLink = rememberRateLink()
 
@@ -157,6 +162,7 @@ fun SettingsScreen(
                 )
             }
             item { PuzzleOrderRow(customOrder, onResetOrder) }
+            item { LevelsPuzzlesRow(levelsPuzzles, leftOut, onLevelsPuzzle) }
             item { TrainingRow(onTraining) }
             // Nothing to show while no puzzle is on trial.
             if (PuzzleRegistry.lab.isNotEmpty()) item {
