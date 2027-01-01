@@ -197,6 +197,11 @@ class LaunchPreferences(private val store: KeyValueStore) {
 
     suspend fun setRestPrompt(on: Boolean) = setFlag(KEY_REST_PROMPT, on)
 
+    /** Whether the player drags with the left hand (`ui/DragAim.kt`, issue #611): "left" or "right", right when absent. */
+    val dragHandLeft: Flow<Boolean> = store.string(KEY_DRAG_HAND).map { it == "left" }
+
+    suspend fun setDragHandLeft(left: Boolean) = store.putString(KEY_DRAG_HAND, if (left) "left" else "right")
+
     /** An on/off switch, stored as "on" or "off"; anything but "off" (nothing stored included) is on. */
     private fun flag(key: String): Flow<Boolean> = store.string(key).map { it != "off" }
 
@@ -304,6 +309,7 @@ class LaunchPreferences(private val store: KeyValueStore) {
         const val KEY_TEST_PUZZLES = "test_puzzles"
         const val KEY_WHOSWHO_AUTO = "whoswho_auto_solve"
         const val KEY_REST_PROMPT = "rest_prompt"
+        const val KEY_DRAG_HAND = "drag_hand"
         const val KEY_DIFFICULTY = "difficulty"
         const val KEY_SHOW_TIMER = "show_timer"
         // The web page reads it before the app loads, as `daybook_launch.appearance` (index.html).

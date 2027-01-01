@@ -251,6 +251,8 @@ into every seed: never rename it.
   drag whose size *is* a clue shows it: Nonogram's run and Shikaku's area, in a pill (`DragCount`, more than one square) kept
   `FINGER_CLEAR` (40dp) from the finger: above it, or beside it near the top and when the drag heads down or up
   (`headingDown`; above would hide the squares ahead), never below, where the hand is (`dragCountAt`, `DragCountTest`).
+  Beside means the side away from the hand, the other only when the pill has no room there (issue #611): Settings'
+  "Drag hand", Right by default, the `drag_hand` launch preference, read by `DragCount` alone through the global `dragHandLeft`.
   The others show no count on purpose: their clues are not the drag's size, and Thermometers fills from the bulb, so the
   squares swept are not the squares that change.
 - **Hard and Expert zoom** (`NonogramZoom.kt`, the owner's design): pinch zooms (to 2.5x); zoomed in, one finger pans and a
