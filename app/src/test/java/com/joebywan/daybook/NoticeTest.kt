@@ -20,16 +20,16 @@ class NoticeTest {
         assertEquals("mailto:daybookfeedback@knowhowit.com.au?subject=Daybook%3A%20Hi%20there", link)
     }
 
-    /** The break reminder's notice only tells: no Send feedback, no address, and its words match what the app does. */
+    /** The Levels notice says where to leave a puzzle out and where to bring it back, in the app's own words, and asks for thoughts. */
     @Test
-    fun theBreakNoticeAsksForNothing() {
+    fun theLevelsNoticeNamesWhatTheAppShows() {
         val n = Notice.current!!
-        assertEquals("2026-12-break-reminder", n.id)
-        assertEquals(false, n.feedback)
-        for (s in listOf("@", "feedback", "hear", "thoughts")) assertEquals(s, false, n.body.contains(s, ignoreCase = true))
-        for (s in listOf("half an hour", "Not now", "Don't ask again", "Break reminder", "drink of water")) {
+        assertEquals("2027-01-levels-leave-out", n.id)
+        assertEquals(true, n.feedback)
+        for (s in listOf("Levels", "takes its place", "Puzzles in Levels", "Nonogram", "zoom button", "Drag hand", "hear")) {
             assertEquals(s, true, n.body.contains(s))
         }
-        assertEquals(true, Notice.Message("x", "y", "z").feedback)
+        // Plain words: no dashes, and never "dislike".
+        for (s in listOf("—", "–", " - ", "dislike")) assertEquals(s, false, (n.title + n.body).contains(s, ignoreCase = true))
     }
 }

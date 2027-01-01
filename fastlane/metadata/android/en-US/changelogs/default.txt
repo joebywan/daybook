@@ -1,3 +1,4 @@
-- Break reminder: after about half an hour of puzzles, finishing one suggests a stretch and a drink of water, and offers a two-minute screen break: six gentle steps on a timer (look far away, blink, roll your shoulders, stretch), with Mira the lemur showing each one. Take it, carry on, or say don't ask again. Settings turns it back on, or starts a break any time.
-- The reminder now counts only time you are playing, not time the app sits open.
-- Every puzzle still works offline.
+- Levels: leave out a puzzle you don't enjoy and another takes its place. Tap the small circle on its tile in Levels, or use Puzzles in Levels in Settings, which also brings it back.
+- Tents: hints now point out grass on a square that needs a tent.
+- Nonogram: a zoom button in the corner of the big boards.
+- New Drag hand setting, so the count shown while dragging on Nonogram and Shikaku stays clear of your hand.

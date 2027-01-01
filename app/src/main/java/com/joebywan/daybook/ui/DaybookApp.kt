@@ -2,6 +2,7 @@ package com.joebywan.daybook.ui
 
 import com.joebywan.daybook.core.Deduction
 import com.joebywan.daybook.core.Notice
+import com.joebywan.daybook.core.Levels
 import com.joebywan.daybook.core.Training
 import com.joebywan.daybook.core.TrainingRecord
 import com.joebywan.daybook.ui.teach.HintStage
@@ -439,6 +440,8 @@ private fun DaybookScreens(
     val dark = BoardHues.isDark(MaterialTheme.colorScheme)
     // Progress and the reminder are read from the stores when the report is built, never from collectAsState: the send
     // at launch runs before those have answered, and reported their initial values (streak 0, level 1, no training).
+    val leaveOut: (String) -> Unit = { id -> scope.launch { store.leaveOut(id) } }
+
     val sendInfo by rememberUpdatedState<suspend () -> SendInfo> {
         SendInfo(
             language = statsLanguage(),
@@ -608,6 +611,7 @@ private fun DaybookScreens(
                 trained = trained,
                 levels = levels,
                 onLevels = { recorder.event("levels-screen"); route = Route.Levels() },
+                onLeaveOut = leaveOut,
                 onArchive = { recorder.event("archive"); route = Route.Days() },
                 onStats = { recorder.event("stats"); route = Route.Stats },
                 onAchievements = { route = Route.Achievements(fromHome = true) },
@@ -712,6 +716,9 @@ private fun DaybookScreens(
             restPrompt = restPrompt,
             onRestPrompt = setRestPrompt,
             onScreenBreak = { RestClock.shared.ask(currentTimeMillis()); breakOpen = true },
+            levelsPuzzles = puzzles.filter { it.id in Levels.POOL },
+            leftOut = levels.leftOut,
+            onLevelsPuzzle = { id, stays -> scope.launch { if (stays) store.bringBack(id) else store.leaveOut(id) } },
         )
 
         is Route.Levels -> LevelsScreen(
@@ -720,6 +727,7 @@ private fun DaybookScreens(
             onSelect = { route = Route.Levels(it) },
             onPlay = { level, puzzleId -> playLevel(level, puzzleId, "level") },
             onBack = { route = backFrom(current) },
+            onLeaveOut = leaveOut,
         )
 
         is Route.Days -> ArchiveDaysScreen(
