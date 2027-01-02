@@ -196,9 +196,10 @@ Design and decisions: `docs/REWARDS.md`. Items 1 (streak, `core/Streak.kt`), 2 a
   request for that release (no Tracking anti-feature expected, with a link to the design) (the Cloudflare Worker, D1
   database and repo secrets were deleted 2026-12-07). Then: a Training practice is not reported (D4 left it out of v1). *M.*
 
-- [ ] **Set up Renovate's GitHub App** (`docs/renovate-app.md`): its failing first run on a bump stops emailing the owner,
-  and its Workflows permission lets it update `.github/workflows/`, which the PAT may not. Then delete `RENOVATE_TOKEN`.
-  Owner only. *S.*
+- [ ] **Delete the `RENOVATE_TOKEN` secret and revoke its PAT**: Renovate has run on its GitHub App since 2026-12-27
+  (`docs/renovate-app.md`). Owner only. *S.*
+- [ ] **Check the next Gradle bump leaves no red run** (2027-01-02): `ci.yml` cancels the run on Renovate's own push and
+  the checksums commit is pushed by the app, so it gets the pull request's CI. Not yet seen on a real bump. *S.*
 - [ ] **Verify Renovate's CI workaround on the first real Monday run.** Renovate runs daily and
   `tools/dispatch-ci-for-renovate.sh` dispatches `ci.yml` on `renovate/*` branches, where it posts a
   `build` commit status (README, "Dependency updates"). Proven on a throwaway PR with a stand-in

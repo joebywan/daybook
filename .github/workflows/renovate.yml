@@ -41,8 +41,8 @@ jobs:
       # and every run failed at "Set up job" until it was pinned exactly. Renovate bumps it.
       # A GitHub App's token, when the app is set up (variable RENOVATE_APP_CLIENT_ID, secret
       # RENOVATE_APP_PRIVATE_KEY; docs/renovate-app.md). Its pushes trigger CI as a PAT's do, but the
-      # runs belong to the app, so the first run on a bump, which always fails until the checksums job
-      # below commits, no longer emails the owner. Until then the PAT, then GITHUB_TOKEN, as before.
+      # runs belong to the app, so they email nobody. The first run on a Gradle bump cannot pass until
+      # the checksums job below commits, so ci.yml cancels it. Without the app: the PAT, then GITHUB_TOKEN.
       - id: app
         if: vars.RENOVATE_APP_CLIENT_ID != ''
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -167,7 +167,19 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The app's token when it is set up, as Renovate's own pushes: a push made with GITHUB_TOKEN starts no CI, only
+      # a CI and an Attribution run that fail at once with no jobs, on every bump. Pushed by the app, this commit gets
+      # its CI from the pull request and build-prs finds nothing to do.
+      - id: app
+        if: vars.RENOVATE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -193,12 +205,9 @@ jobs:
             cp "$file" gradle/verification-metadata.xml
             cp "${file%.xml}.yarn.lock" kotlin-js-store/wasm/yarn.lock
             bash "$wrapper_sha"
-            if git diff --quiet; then
-              echo "$branch: checksums already right"
-            else
-              git commit -am 'Regenerate dependency checksums'
-              git push origin "$branch"
-            fi
+            # Always, even with nothing to change: ci.yml cancels its run on a bump until this commit is the head.
+            git commit --allow-empty -am 'Regenerate dependency checksums'
+            git push origin "$branch"
           done
 
   # workflow_dispatch is exempt from the "GITHUB_TOKEN events trigger nothing" rule, and a

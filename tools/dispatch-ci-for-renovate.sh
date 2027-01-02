@@ -45,12 +45,12 @@ while IFS=$'\t' read -r branch sha; do
     continue
   fi
 
-  # A dispatched run may not have created its check run yet; do not dispatch twice.
+  # A run (dispatched, or the pull request's own) may not have created its check run yet; do not build twice.
   inflight=$(gh run list --repo "$repo" --workflow "$workflow" --branch "$branch" \
-    --event workflow_dispatch --json headSha,status \
+    --json headSha,status \
     --jq "[.[] | select(.headSha == \"$sha\" and (.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"requested\" or .status == \"pending\"))] | length")
   if [ "$inflight" -gt 0 ]; then
-    echo "$branch ($sha): a dispatched run is already in flight"
+    echo "$branch ($sha): a run is already in flight"
     continue
   fi
 

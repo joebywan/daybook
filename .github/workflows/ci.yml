@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: write   # only for the step that cancels this run on a Renovate bump without its checksums
     outputs:
       app: ${{ steps.paths.outputs.app }}
     steps:
@@ -24,6 +25,22 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      # Renovate's own push of a Gradle bump cannot pass: gradle/verification-metadata.xml is committed a minute later
+      # by renovate.yml (always, even when nothing changed), and that commit's run is the one that counts. Cancel this
+      # one, so a bump is not a red run every time (the owner, 2027-01-02). The same files as renovate.yml's
+      # checksums-needed. A cancelled run never satisfies `build`.
+      - name: Renovate bump still waiting for its checksums?
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [ "$(git log -1 --format=%s "$HEAD")" != 'Regenerate dependency checksums' ] || exit 0
+          git diff --name-only "$BASE...$HEAD" | grep -qE '^gradle/|^gradle\.properties$|\.gradle\.kts$' || exit 0
+          echo "::notice::Waiting for renovate.yml's checksums commit; cancelling this run."
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" && sleep 120 || true
 
       - name: Could this change the app or what its tests read?
         id: paths
