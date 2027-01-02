@@ -78,6 +78,8 @@ class StatsPayloadTest {
         assertEquals("1.54.412", appVersionOf("1.54.412"))
         assertEquals("1.51.392", appVersionOf("1.51.392 +1 (abc1234)"))
         assertEquals("1.53.0", appVersionOf("1.53 (local)"))
+        assertEquals("build 1.55.453\nboom", com.joebywan.daybook.stats.crashTrace("1.55.453", "boom"))
+        assertEquals(Stats.MAX_TRACE, com.joebywan.daybook.stats.crashTrace("1.55.453", "x".repeat(9000)).length)
         assertEquals("0.1.0", appVersionOf("0.1.0"))
     }
 

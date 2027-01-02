@@ -12,9 +12,10 @@ prints it). That gives the release's function bodies one for one (checked agains
 functions, only the version string's differs) with a name section. The `optimized/daybook.wasm.map` is the unoptimized one
 copied, so it cannot decode a production offset.
 
-- [ ] **A row's `app` is the build that sent it, not the one that crashed.** The 1.55.444 rows are 1.55.442's crash (same
+- **A row's `app` is the build that sent it, not the one that crashed.** The 1.55.444 rows are 1.55.442's crash (same
   install, same trace, captured at 03:58 and sent after the update; decoded against 1.55.444 the frames are nonsense), and the
-  1.55.445 row was captured at 05:49, on 1.55.444. Keep the version with the trace when it is captured.
+  1.55.445 row was captured at 05:49, on 1.55.444. A trace now starts `build <version>`, written when it is captured (the
+  web since `f63d2be2`, Android through `keepCrash`): read that line, not the column.
 - [ ] **Touch input dies until a reload: Compose 1.13.0's `require(activeTouchPointersConsumedMoves.isEmpty())`** (1.55.450,
   5 rows, one install, 2026-12-22, after #592; `IllegalArgumentException` "Failed requirement." in `ComposeWindow.onPointerEvent`,
   inlined into the `initEvents` pointer callback). A `pointercancel` clears every active touch pointer but forgets the consumed
@@ -62,7 +63,12 @@ copied, so it cannot decode a production offset.
   absorbed in feelSquare"), sent with the crash reports. Read the sheet after it ships: such reports with the crash gone
   place the culprit inside a square's drawing (Lamps' and Mines' digits are drawn there; Tents' clue numbers are not); the
   crash going on without them puts it elsewhere in the board or preview `Canvas`, and the next step is the same guard round
-  a whole board `Canvas`. *M.*
+  a whole board `Canvas`.
+  Read 2026-12-28: no verdict yet. The guard is in 1.55.453 and later; Android installs on 454 to 459 have sent about 75 of
+  the last 560 reports and none of them an error row, neither the crash nor "Over-restore absorbed". The crash goes on
+  where the guard is not (417, 423, 427: 12 rows on 26 and 27 December, Dwindle now among the puzzles), at about one row
+  to 40 reports, so 75 clean reports would be expected to hold about two: too few to call. Read again once the new builds
+  have sent a few hundred. *M.*
 
 ## Break reminder and screen break
 
