@@ -2,7 +2,8 @@
 
 `renovate.yml` runs Renovate on a GitHub App's token when the app is set up, else on the `RENOVATE_TOKEN` PAT. Both
 tokens' pushes trigger CI. Runs started by the PAT belong to the owner, so GitHub emails the owner whenever one fails, and
-the first run on every Gradle bump fails until the checksums job commits. Runs started by the app email nobody.
+the first run on every Gradle bump cannot pass until the checksums job commits (`ci.yml` cancels it; the checksums commit,
+pushed by the app too, gets the run that counts). Runs started by the app email nobody.
 
 ## Setting it up (owner only)
 
